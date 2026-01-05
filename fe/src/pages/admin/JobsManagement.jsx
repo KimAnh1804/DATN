@@ -1,7 +1,7 @@
 import adminService from '@/services/adminService';
-import { formatLocation } from '@/utils/formatters';
-import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import {formatLocation} from '@/utils/formatters';
+import {useEffect, useState} from 'react';
+import {toast} from 'react-toastify';
 
 const JobsManagement = () => {
   const [jobs, setJobs] = useState([]);
@@ -24,7 +24,7 @@ const JobsManagement = () => {
   const [stats, setStats] = useState({
     total: 0,
     pending: 0,
-    active: 0,
+    approved: 0,
     rejected: 0
   });
 
@@ -45,43 +45,48 @@ const JobsManagement = () => {
       } else {
         setTableLoading(true);
       }
-      
+
       // Build query parameters
       const params = {
         page: filters.page,
         limit: filters.limit
       };
-      
+
       if (filters.search) params.search = filters.search;
       if (filters.status) params.status = filters.status;
       if (filters.category) params.category_id = filters.category;
 
       const response = await adminService.getJobs(params);
-      
+
       if (response.success) {
         setJobs(response.data || []);
         setTotalJobs(response.pagination?.total || 0);
         setPagination(response.pagination || {});
-        
-        // Calculate stats
-        const allJobs = response.data || [];
-        setStats({
-          total: allJobs.length,
-          pending: allJobs.filter(j => j.status === 'pending').length,
-          active: allJobs.filter(j => j.status === 'approved').length,
-          rejected: allJobs.filter(j => j.status === 'rejected').length
-        });
+
+        // Use stats from backend if available
+        if (response.stats) {
+          setStats(response.stats);
+        } else {
+          // Fallback - though backend should now always provide stats
+          const allJobs = response.data || [];
+          setStats({
+            total: response.pagination?.total || allJobs.length,
+            pending: allJobs.filter(j => j.status === 'pending').length,
+            approved: allJobs.filter(j => j.status === 'approved').length,
+            rejected: allJobs.filter(j => j.status === 'rejected').length
+          });
+        }
       } else {
         throw new Error(response.message || 'Failed to fetch jobs');
       }
     } catch (error) {
       console.error('Error fetching jobs:', error);
       toast.error('Không thể tải danh sách việc làm');
-      
+
       // Fallback to empty state
       setJobs([]);
       setTotalJobs(0);
-      setStats({ total: 0, pending: 0, active: 0, rejected: 0 });
+      setStats({total: 0, pending: 0, approved: 0, rejected: 0});
     } finally {
       setLoading(false);
       setTableLoading(false);
@@ -101,8 +106,8 @@ const JobsManagement = () => {
 
   const handleStatusChange = async (jobId, newStatus, reason = '') => {
     try {
-      setActionLoading(prev => ({ ...prev, [jobId]: true }));
-      
+      setActionLoading(prev => ({...prev, [jobId]: true}));
+
       const response = await adminService.updateJobStatus(jobId, {
         status: newStatus,
         reason: reason || `Cập nhật trạng thái thành ${newStatus} bởi admin`
@@ -111,7 +116,7 @@ const JobsManagement = () => {
       if (response.success) {
         setJobs(jobs.map((job) => {
           const id = job._id || job.id;
-          return id === jobId ? { ...job, status: newStatus } : job;
+          return id === jobId ? {...job, status: newStatus} : job;
         }));
 
         const statusLabels = {
@@ -121,7 +126,7 @@ const JobsManagement = () => {
         };
 
         toast.success(`Đã ${statusLabels[newStatus]} tin tuyển dụng`);
-        
+
         // Refresh stats
         fetchJobs();
       } else {
@@ -131,21 +136,21 @@ const JobsManagement = () => {
       console.error('Error updating job status:', error);
       toast.error('Không thể cập nhật trạng thái tin tuyển dụng');
     } finally {
-      setActionLoading(prev => ({ ...prev, [jobId]: false }));
+      setActionLoading(prev => ({...prev, [jobId]: false}));
     }
   };
 
   const handleSearch = (e) => {
     const value = e.target.value;
-    setFilters({ ...filters, search: value, page: 1 });
+    setFilters({...filters, search: value, page: 1});
   };
 
   const handleFilterChange = (key, value) => {
-    setFilters({ ...filters, [key]: value, page: 1 });
+    setFilters({...filters, [key]: value, page: 1});
   };
 
   const handlePageChange = (newPage) => {
-    setFilters({ ...filters, page: newPage });
+    setFilters({...filters, page: newPage});
   };
 
   const handleExportJobs = async () => {
@@ -164,14 +169,14 @@ const JobsManagement = () => {
         formatDate(job.application_deadline || job.deadline),
         formatDate(job.created_at)
       ]);
-      
+
       // Create CSV string with BOM for Excel UTF-8 support
       const BOM = '\uFEFF';
-      const csvContent = BOM + [headers, ...rows].map(row => 
+      const csvContent = BOM + [headers, ...rows].map(row =>
         row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
       ).join('\n');
-      
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+      const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -188,7 +193,7 @@ const JobsManagement = () => {
   const handleGenerateReport = async () => {
     try {
       const reportDate = new Date().toLocaleDateString('vi-VN');
-      
+
       // Create report summary
       const summaryHeaders = ['Thông tin báo cáo', 'Giá trị'];
       const summaryRows = [
@@ -198,7 +203,7 @@ const JobsManagement = () => {
         ['Đã duyệt', stats.active],
         ['Từ chối', stats.rejected]
       ];
-      
+
       // Create job details
       const detailHeaders = ['STT', 'Tiêu đề', 'Công ty', 'Trạng thái', 'Số đơn ứng tuyển', 'Lượt xem', 'Hạn nộp'];
       const detailRows = jobs.map((job, index) => [
@@ -210,20 +215,20 @@ const JobsManagement = () => {
         job.views || 0,
         formatDate(job.application_deadline || job.deadline)
       ]);
-      
+
       // Combine into CSV
       const BOM = '\uFEFF';
-      const csvContent = BOM + 
+      const csvContent = BOM +
         'BÁO CÁO VIỆC LÀM\n\n' +
-        [summaryHeaders, ...summaryRows].map(row => 
+        [summaryHeaders, ...summaryRows].map(row =>
           row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
         ).join('\n') +
         '\n\nCHI TIẾT VIỆC LÀM\n' +
-        [detailHeaders, ...detailRows].map(row => 
+        [detailHeaders, ...detailRows].map(row =>
           row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
         ).join('\n');
-      
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+      const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -243,16 +248,16 @@ const JobsManagement = () => {
       return;
     }
 
-    const confirmMessage = action === 'approved' 
+    const confirmMessage = action === 'approved'
       ? `Bạn có chắc muốn duyệt ${selectedJobs.length} việc làm đã chọn?`
       : `Bạn có chắc muốn từ chối ${selectedJobs.length} việc làm đã chọn?`;
-    
+
     if (!window.confirm(confirmMessage)) return;
 
     try {
-      setActionLoading(prev => ({ ...prev, bulk: true }));
-      
-      const promises = selectedJobs.map(jobId => 
+      setActionLoading(prev => ({...prev, bulk: true}));
+
+      const promises = selectedJobs.map(jobId =>
         adminService.updateJobStatus(jobId, {
           status: action,
           reason: `Cập nhật hàng loạt bởi admin`
@@ -260,26 +265,26 @@ const JobsManagement = () => {
       );
 
       await Promise.all(promises);
-      
+
       // Update local state
       setJobs(jobs.map(job => {
         const jobId = job._id || job.id;
         if (selectedJobs.includes(jobId)) {
-          return { ...job, status: action };
+          return {...job, status: action};
         }
         return job;
       }));
 
       setSelectedJobs([]);
       toast.success(`${action === 'approved' ? 'Duyệt' : 'Từ chối'} ${selectedJobs.length} việc làm thành công`);
-      
+
       // Refresh data
       fetchJobs();
     } catch (error) {
       console.error('Error in bulk action:', error);
       toast.error('Có lỗi xảy ra khi thực hiện thao tác hàng loạt');
     } finally {
-      setActionLoading(prev => ({ ...prev, bulk: false }));
+      setActionLoading(prev => ({...prev, bulk: false}));
     }
   };
 
@@ -308,9 +313,9 @@ const JobsManagement = () => {
   };
 
   const getRecruiterName = (job) => {
-    return job.recruiter_id?.user_id?.full_name || 
-           job.recruiter_id?.user_id?.first_name + ' ' + job.recruiter_id?.user_id?.last_name ||
-           job.recruiter?.name || 'N/A';
+    return job.recruiter_id?.user_id?.full_name ||
+      job.recruiter_id?.user_id?.first_name + ' ' + job.recruiter_id?.user_id?.last_name ||
+      job.recruiter?.name || 'N/A';
   };
 
   const getCategoryName = (job) => {
@@ -411,7 +416,7 @@ const JobsManagement = () => {
           <p className="mt-1 text-gray-600">Duyệt và quản lý các tin tuyển dụng</p>
         </div>
         <div className="mt-4 sm:mt-0 flex space-x-3">
-          <button 
+          <button
             onClick={handleExportJobs}
             className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
           >
@@ -452,7 +457,7 @@ const JobsManagement = () => {
             >
               <option value="">Tất cả</option>
               <option value="pending">Chờ duyệt</option>
-              <option value="active">Đã duyệt</option>
+              <option value="approved">Đã duyệt</option>
               <option value="rejected">Từ chối</option>
               <option value="expired">Hết hạn</option>
             </select>
@@ -503,7 +508,7 @@ const JobsManagement = () => {
           <div className="text-sm text-gray-600">Chờ duyệt</div>
         </div>
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-          <div className="text-2xl font-bold text-green-600">{stats.active}</div>
+          <div className="text-2xl font-bold text-green-600">{stats.approved}</div>
           <div className="text-sm text-gray-600">Đã duyệt</div>
         </div>
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
@@ -526,7 +531,7 @@ const JobsManagement = () => {
             </div>
           </div>
         )}
-        
+
         <div className="px-4 sm:px-6 py-4 border-b border-gray-200">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-medium text-gray-900">
@@ -537,14 +542,14 @@ const JobsManagement = () => {
                 <span className="text-sm text-gray-600">
                   Đã chọn {selectedJobs.length} việc làm
                 </span>
-                <button 
+                <button
                   onClick={() => handleBulkAction('approved')}
                   disabled={actionLoading.bulk}
                   className="text-green-600 hover:text-green-700 text-sm font-medium disabled:opacity-50"
                 >
                   {actionLoading.bulk ? 'Đang xử lý...' : 'Duyệt hàng loạt'}
                 </button>
-                <button 
+                <button
                   onClick={() => handleBulkAction('rejected')}
                   disabled={actionLoading.bulk}
                   className="text-red-600 hover:text-red-700 text-sm font-medium disabled:opacity-50"
@@ -593,7 +598,7 @@ const JobsManagement = () => {
                 jobs.map((job) => {
                   const jobId = getJobId(job);
                   const isActionLoading = actionLoading[jobId];
-                  
+
                   return (
                     <tr key={jobId} className="hover:bg-gray-50">
                       <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
@@ -632,14 +637,14 @@ const JobsManagement = () => {
                             <svg className="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
                               <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <span>{job.application_count || 0} ứng tuyển</span>
+                            <span>{job.applications_count || 0} ứng tuyển</span>
                           </div>
                           <div className="flex items-center space-x-1 mt-1">
                             <svg className="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
                               <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
                               <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
                             </svg>
-                            <span>{job.views || 0} lượt xem</span>
+                            <span>{job.views_count || 0} lượt xem</span>
                           </div>
                         </div>
                       </td>
@@ -765,14 +770,14 @@ const JobsManagement = () => {
         {/* Pagination */}
         <div className="bg-white px-4 sm:px-6 py-3 flex items-center justify-between border-t border-gray-200">
           <div className="flex-1 flex justify-between sm:hidden">
-            <button 
+            <button
               onClick={() => handlePageChange(Math.max(1, filters.page - 1))}
               disabled={filters.page <= 1}
               className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
             >
               Trước
             </button>
-            <button 
+            <button
               onClick={() => handlePageChange(filters.page + 1)}
               disabled={!pagination.hasNext}
               className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
@@ -790,7 +795,7 @@ const JobsManagement = () => {
             </div>
             <div>
               <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
-                <button 
+                <button
                   onClick={() => handlePageChange(Math.max(1, filters.page - 1))}
                   disabled={filters.page <= 1}
                   className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
@@ -799,28 +804,27 @@ const JobsManagement = () => {
                     <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
                 </button>
-                
+
                 {/* Page numbers */}
                 {pagination.totalPages && [...Array(Math.min(5, pagination.totalPages))].map((_, index) => {
                   const pageNumber = Math.max(1, filters.page - 2) + index;
                   if (pageNumber > pagination.totalPages) return null;
-                  
+
                   return (
                     <button
                       key={pageNumber}
                       onClick={() => handlePageChange(pageNumber)}
-                      className={`relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium ${
-                        pageNumber === filters.page
-                          ? 'bg-primary-50 border-primary-500 text-primary-600'
-                          : 'bg-white text-gray-700 hover:bg-gray-50'
-                      }`}
+                      className={`relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium ${pageNumber === filters.page
+                        ? 'bg-primary-50 border-primary-500 text-primary-600'
+                        : 'bg-white text-gray-700 hover:bg-gray-50'
+                        }`}
                     >
                       {pageNumber}
                     </button>
                   );
                 })}
-                
-                <button 
+
+                <button
                   onClick={() => handlePageChange(filters.page + 1)}
                   disabled={!pagination.hasNext}
                   className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
@@ -837,9 +841,9 @@ const JobsManagement = () => {
 
       {/* Job Detail Modal */}
       {showJobModal && selectedJob && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-10 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-2/3 shadow-lg rounded-md bg-white max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+          <div className="relative bg-white w-full max-w-4xl shadow-2xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
               <h3 className="text-lg font-medium text-gray-900">Chi tiết việc làm</h3>
               <button
                 onClick={() => setShowJobModal(false)}
@@ -850,157 +854,200 @@ const JobsManagement = () => {
                 </svg>
               </button>
             </div>
-            
-            <div className="space-y-4">
-              {/* Job Title and Status */}
-              <div className="border-b pb-4">
-                <div className="flex justify-between items-start">
+
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                {/* Job Title and Status */}
+                <div className="border-b pb-4">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900">{selectedJob.title}</h2>
+                      <p className="text-sm text-gray-600">{getCompanyName(selectedJob)}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {getStatusBadge(selectedJob.status)}
+                      {getJobTypeBadge(selectedJob.job_type || selectedJob.employment_type)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Job Info Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <h2 className="text-xl font-bold text-gray-900">{selectedJob.title}</h2>
-                    <p className="text-sm text-gray-600">{getCompanyName(selectedJob)}</p>
+                    <label className="block text-sm font-medium text-gray-700">Nhà tuyển dụng</label>
+                    <p className="mt-1 text-sm text-gray-900">{getRecruiterName(selectedJob)}</p>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    {getStatusBadge(selectedJob.status)}
-                    {getJobTypeBadge(selectedJob.job_type || selectedJob.employment_type)}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Danh mục</label>
+                    <p className="mt-1 text-sm text-gray-900">{getCategoryName(selectedJob)}</p>
                   </div>
-                </div>
-              </div>
-
-              {/* Job Info Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Nhà tuyển dụng</label>
-                  <p className="mt-1 text-sm text-gray-900">{getRecruiterName(selectedJob)}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Danh mục</label>
-                  <p className="mt-1 text-sm text-gray-900">{getCategoryName(selectedJob)}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Mức lương</label>
-                  <p className="mt-1 text-sm text-gray-900">{formatSalary(selectedJob.salary_min, selectedJob.salary_max)}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Địa điểm</label>
-                  <p className="mt-1 text-sm text-gray-900">{formatLocation(selectedJob.location)}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Hạn nộp hồ sơ</label>
-                  <p className="mt-1 text-sm text-gray-900">{formatDate(selectedJob.application_deadline || selectedJob.deadline)}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Ngày đăng</label>
-                  <p className="mt-1 text-sm text-gray-900">{formatDate(selectedJob.created_at)}</p>
-                </div>
-              </div>
-
-              {/* Statistics */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 border-t pt-4">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-blue-600">{selectedJob.application_count || 0}</p>
-                  <p className="text-sm text-gray-600">Đơn ứng tuyển</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-green-600">{selectedJob.views || 0}</p>
-                  <p className="text-sm text-gray-600">Lượt xem</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-purple-600">{selectedJob.experience_required || 'N/A'}</p>
-                  <p className="text-sm text-gray-600">Kinh nghiệm</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-orange-600">{selectedJob.vacancies || 1}</p>
-                  <p className="text-sm text-gray-600">Vị trí tuyển</p>
-                </div>
-              </div>
-
-              {/* Description */}
-              {selectedJob.description && (
-                <div className="border-t pt-4">
-                  <h4 className="font-medium text-gray-900 mb-2">Mô tả công việc</h4>
-                  <div className="text-sm text-gray-600 whitespace-pre-wrap max-h-40 overflow-y-auto">
-                    {selectedJob.description}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Mức lương</label>
+                    <p className="mt-1 text-sm text-gray-900">{formatSalary(selectedJob.salary_min, selectedJob.salary_max)}</p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Địa điểm</label>
+                    <p className="mt-1 text-sm text-gray-900">{formatLocation(selectedJob.location)}</p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Hạn nộp hồ sơ</label>
+                    <p className="mt-1 text-sm text-gray-900">{formatDate(selectedJob.application_deadline || selectedJob.deadline)}</p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Ngày đăng</label>
+                    <p className="mt-1 text-sm text-gray-900">{formatDate(selectedJob.created_at)}</p>
                   </div>
                 </div>
-              )}
 
-              {/* Requirements */}
-              {selectedJob.requirements && (
-                <div className="border-t pt-4">
-                  <h4 className="font-medium text-gray-900 mb-2">Yêu cầu</h4>
-                  <div className="text-sm text-gray-600 whitespace-pre-wrap max-h-40 overflow-y-auto">
-                    {selectedJob.requirements}
+                {/* Statistics */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 border-t pt-4">
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-blue-600">{selectedJob.applications_count || 0}</p>
+                    <p className="text-sm text-gray-600">Đơn ứng tuyển</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-green-600">{selectedJob.views_count || 0}</p>
+                    <p className="text-sm text-gray-600">Lượt xem</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-purple-600">
+                      {selectedJob.experience_required ? (
+                        typeof selectedJob.experience_required === 'object'
+                          ? `${selectedJob.experience_required.min}${selectedJob.experience_required.max ? ` - ${selectedJob.experience_required.max}` : '+'} năm`
+                          : `${selectedJob.experience_required} năm`
+                      ) : 'Không yêu cầu'}
+                    </p>
+                    <p className="text-sm text-gray-600">Kinh nghiệm</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-orange-600">{selectedJob.positions_available || 1}</p>
+                    <p className="text-sm text-gray-600">Vị trí tuyển</p>
                   </div>
                 </div>
-              )}
 
-              {/* Skills */}
-              {selectedJob.skills && selectedJob.skills.length > 0 && (
-                <div className="border-t pt-4">
-                  <h4 className="font-medium text-gray-900 mb-2">Kỹ năng yêu cầu</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedJob.skills.map((skill, index) => (
-                      <span key={index} className="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
-                        {typeof skill === 'object' ? skill.name : skill}
-                      </span>
-                    ))}
+                {/* Description */}
+                {selectedJob.description && (
+                  <div className="border-t pt-4 bg-slate-50/50 -mx-6 px-6 py-4">
+                    <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                      <div className="w-1.5 h-1.5 bg-blue-500 rounded-full"></div>
+                      Mô tả công việc
+                    </h4>
+                    <div className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">
+                      {selectedJob.description}
+                    </div>
                   </div>
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex justify-end space-x-3 pt-4 border-t">
-                <button
-                  onClick={() => setShowJobModal(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  Đóng
-                </button>
-                {selectedJob.status === 'pending' && (
-                  <>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(getJobId(selectedJob), 'approved');
-                        setShowJobModal(false);
-                      }}
-                      className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700"
-                    >
-                      Duyệt
-                    </button>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(getJobId(selectedJob), 'rejected');
-                        setShowJobModal(false);
-                      }}
-                      className="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700"
-                    >
-                      Từ chối
-                    </button>
-                  </>
                 )}
-                {(selectedJob.status === 'approved' || selectedJob.status === 'active') && (
-                  <button
-                    onClick={() => {
-                      handleStatusChange(getJobId(selectedJob), 'rejected');
-                      setShowJobModal(false);
-                    }}
-                    className="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700"
-                  >
-                    Gỡ bỏ
-                  </button>
+
+                {/* Requirements */}
+                {selectedJob.requirements && (Array.isArray(selectedJob.requirements) ? selectedJob.requirements.length > 0 : !!selectedJob.requirements) && (
+                  <div className="border-t pt-4">
+                    <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                      <div className="w-1.5 h-1.5 bg-violet-500 rounded-full"></div>
+                      Yêu cầu ứng viên
+                    </h4>
+                    <div className="text-sm text-gray-600 space-y-2">
+                      {Array.isArray(selectedJob.requirements)
+                        ? selectedJob.requirements.map((req, i) => (
+                          <div key={i} className="flex items-start gap-2 bg-gray-50/50 p-2 rounded-lg border border-gray-100">
+                            <span className="text-violet-500 mt-1">•</span>
+                            <span className="leading-relaxed">{req}</span>
+                          </div>
+                        ))
+                        : <div className="bg-gray-50/50 p-2 rounded-lg border border-gray-100 whitespace-pre-wrap">{selectedJob.requirements}</div>
+                      }
+                    </div>
+                  </div>
                 )}
-                {selectedJob.status === 'rejected' && (
+
+                {/* Benefits */}
+                {selectedJob.benefits && (Array.isArray(selectedJob.benefits) ? selectedJob.benefits.length > 0 : !!selectedJob.benefits) && (
+                  <div className="border-t pt-4">
+                    <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                      <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></div>
+                      Quyền lợi & Phúc lợi
+                    </h4>
+                    <div className="text-sm text-gray-600 space-y-2">
+                      {Array.isArray(selectedJob.benefits)
+                        ? selectedJob.benefits.map((benefit, i) => (
+                          <div key={i} className="flex items-start gap-2 bg-emerald-50/30 p-2 rounded-lg border border-emerald-100/50">
+                            <span className="text-emerald-500 mt-0.5">✓</span>
+                            <span className="leading-relaxed">{benefit}</span>
+                          </div>
+                        ))
+                        : <div className="bg-emerald-50/30 p-2 rounded-lg border border-emerald-100/50 whitespace-pre-wrap">{selectedJob.benefits}</div>
+                      }
+                    </div>
+                  </div>
+                )}
+
+                {/* Skills */}
+                {(selectedJob.skills_required || selectedJob.skills) && (selectedJob.skills_required?.length > 0 || selectedJob.skills?.length > 0) && (
+                  <div className="border-t pt-4">
+                    <h4 className="font-medium text-gray-900 mb-2">Kỹ năng yêu cầu</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {(selectedJob.skills_required || selectedJob.skills).map((skill, index) => (
+                        <span key={index} className="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
+                          {typeof skill === 'object' ? (skill.skill_name || skill.name) : skill}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 flex justify-end space-x-3 bg-gray-50/50">
+              <button
+                onClick={() => setShowJobModal(false)}
+                className="px-6 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                Đóng
+              </button>
+              {selectedJob.status === 'pending' && (
+                <>
                   <button
                     onClick={() => {
                       handleStatusChange(getJobId(selectedJob), 'approved');
                       setShowJobModal(false);
                     }}
-                    className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700"
+                    className="px-6 py-2 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition-colors shadow-lg shadow-green-900/10"
                   >
-                    Khôi phục
+                    Duyệt
                   </button>
-                )}
-              </div>
+                  <button
+                    onClick={() => {
+                      handleStatusChange(getJobId(selectedJob), 'rejected');
+                      setShowJobModal(false);
+                    }}
+                    className="px-6 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 transition-colors shadow-lg shadow-red-900/10"
+                  >
+                    Từ chối
+                  </button>
+                </>
+              )}
+              {selectedJob.status === 'approved' && (
+                <button
+                  onClick={() => {
+                    handleStatusChange(getJobId(selectedJob), 'rejected');
+                    setShowJobModal(false);
+                  }}
+                  className="px-6 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 transition-colors shadow-lg shadow-red-900/10"
+                >
+                  Gỡ bỏ
+                </button>
+              )}
+              {selectedJob.status === 'rejected' && (
+                <button
+                  onClick={() => {
+                    handleStatusChange(getJobId(selectedJob), 'approved');
+                    setShowJobModal(false);
+                  }}
+                  className="px-6 py-2 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition-colors shadow-lg shadow-green-900/10"
+                >
+                  Khôi phục
+                </button>
+              )}
             </div>
           </div>
         </div>

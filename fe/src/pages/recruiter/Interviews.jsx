@@ -1,7 +1,7 @@
 import recruiterService from '@/services/recruiterService';
-import { formatDateTime } from '@/utils/formatters';
-import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import {formatDateTime, formatLocation} from '@/utils/formatters';
+import {useEffect, useState} from 'react';
+import {toast} from 'react-toastify';
 
 const RecruiterInterviews = () => {
   const [interviews, setInterviews] = useState([]);
@@ -36,15 +36,15 @@ const RecruiterInterviews = () => {
   const fetchInterviews = async () => {
     try {
       setLoading(true);
-      
+
       const params = {
         page: pagination.page,
         limit: pagination.limit,
         ...filters
       };
-      
+
       const response = await recruiterService.getInterviews(params);
-      
+
       if (response.success) {
         setInterviews(response.data || []);
         setPagination(prev => ({
@@ -58,7 +58,7 @@ const RecruiterInterviews = () => {
     } catch (error) {
       console.error('Interviews fetch error:', error);
       toast.error('Không thể tải danh sách phỏng vấn');
-      
+
       // Fallback to empty data on error
       setInterviews([]);
       setPagination(prev => ({
@@ -76,18 +76,18 @@ const RecruiterInterviews = () => {
       ...prev,
       [key]: value
     }));
-    setPagination(prev => ({ ...prev, page: 1 }));
+    setPagination(prev => ({...prev, page: 1}));
   };
 
   const handleStatusUpdate = async (interviewId, newStatus) => {
     try {
       const response = await recruiterService.updateInterviewStatus(interviewId, newStatus);
-      
+
       if (response.success) {
         setInterviews(prevInterviews =>
           prevInterviews.map(interview =>
             interview._id === interviewId
-              ? { ...interview, status: newStatus }
+              ? {...interview, status: newStatus}
               : interview
           )
         );
@@ -103,10 +103,10 @@ const RecruiterInterviews = () => {
 
   const handleDeleteInterview = async (interviewId) => {
     if (!window.confirm('Bạn có chắc chắn muốn xóa cuộc phỏng vấn này?')) return;
-    
+
     try {
       const response = await recruiterService.deleteInterview(interviewId);
-      
+
       if (response.success) {
         setInterviews(prevInterviews =>
           prevInterviews.filter(interview => interview._id !== interviewId)
@@ -129,7 +129,7 @@ const RecruiterInterviews = () => {
       no_show: 'bg-gray-100 text-gray-800',
       rescheduled: 'bg-yellow-100 text-yellow-800'
     };
-    
+
     const labels = {
       scheduled: 'Đã lên lịch',
       completed: 'Hoàn thành',
@@ -151,7 +151,7 @@ const RecruiterInterviews = () => {
       hr: 'bg-green-100 text-green-800',
       final: 'bg-orange-100 text-orange-800'
     };
-    
+
     const labels = {
       technical: 'Kỹ thuật',
       hr: 'HR',
@@ -167,7 +167,7 @@ const RecruiterInterviews = () => {
 
   const getRatingStars = (rating) => {
     if (!rating) return <span className="text-gray-400">Chưa đánh giá</span>;
-    
+
     return (
       <div className="flex items-center">
         {[...Array(5)].map((_, i) => (
@@ -245,7 +245,7 @@ const RecruiterInterviews = () => {
             </div>
           </div>
         </div>
-        
+
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
           <div className="flex items-center justify-between">
             <div>
@@ -316,7 +316,7 @@ const RecruiterInterviews = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Trạng thái</label>
             <select
@@ -356,8 +356,8 @@ const RecruiterInterviews = () => {
           <div className="flex items-end">
             <button
               onClick={() => {
-                setFilters({ status: '', date_from: '', date_to: '', search: '' });
-                setPagination(prev => ({ ...prev, page: 1 }));
+                setFilters({status: '', date_from: '', date_to: '', search: ''});
+                setPagination(prev => ({...prev, page: 1}));
               }}
               className="w-full px-4 py-2 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors"
             >
@@ -397,10 +397,10 @@ const RecruiterInterviews = () => {
                     <div className="flex items-center space-x-3 mb-3">
                       <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center">
                         {interview.candidate_id?.user_id?.avatar_url ? (
-                          <img 
-                            src={interview.candidate_id.user_id.avatar_url} 
+                          <img
+                            src={interview.candidate_id.user_id.avatar_url}
                             alt={interview.candidate_id.full_name}
-                            className="w-full h-full rounded-full object-cover" 
+                            className="w-full h-full rounded-full object-cover"
                           />
                         ) : (
                           <span className="text-lg text-gray-400">👤</span>
@@ -421,7 +421,7 @@ const RecruiterInterviews = () => {
                         {interview.interview_type && getInterviewTypeBadge(interview.interview_type)}
                       </div>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm text-gray-600 mb-3">
                       <div className="flex items-center">
                         <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -429,21 +429,21 @@ const RecruiterInterviews = () => {
                         </svg>
                         {formatDateTime(interview.interview_date)}
                       </div>
-                      
+
                       <div className="flex items-center">
                         <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         {interview.duration || 60} phút
                       </div>
-                      
+
                       <div className="flex items-center">
                         <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                         </svg>
-                        {interview.interview_method === 'online' ? 'Trực tuyến' : interview.location || 'Văn phòng'}
+                        {interview.interview_method === 'online' ? 'Trực tuyến' : formatLocation(interview.location)}
                       </div>
-                      
+
                       <div className="flex items-center">
                         <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -468,7 +468,7 @@ const RecruiterInterviews = () => {
 
                     {interview.meeting_link && (
                       <div className="mb-3">
-                        <a 
+                        <a
                           href={interview.meeting_link}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -500,14 +500,14 @@ const RecruiterInterviews = () => {
                         </button>
                       </>
                     )}
-                    
+
                     <button
                       onClick={() => setSelectedInterview(interview)}
                       className="inline-flex items-center px-3 py-1.5 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50"
                     >
                       Chi tiết
                     </button>
-                    
+
                     <button
                       onClick={() => handleDeleteInterview(interview._id)}
                       className="inline-flex items-center px-3 py-1.5 border border-red-300 text-sm font-medium rounded-lg text-red-700 bg-white hover:bg-red-50"
@@ -528,7 +528,7 @@ const RecruiterInterviews = () => {
           <div className="relative top-20 mx-auto p-5 border w-11/12 md:w-2/3 lg:w-1/2 shadow-lg rounded-md bg-white">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Chi tiết phỏng vấn</h3>
-              <button 
+              <button
                 onClick={() => setSelectedInterview(null)}
                 className="text-gray-400 hover:text-gray-600"
               >
@@ -543,10 +543,10 @@ const RecruiterInterviews = () => {
               <div className="flex items-center space-x-4 p-4 bg-blue-50 rounded-lg">
                 <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center">
                   {selectedInterview.candidate_id?.user_id?.avatar_url ? (
-                    <img 
+                    <img
                       src={selectedInterview.candidate_id.user_id.avatar_url}
                       alt=""
-                      className="w-full h-full rounded-full object-cover" 
+                      className="w-full h-full rounded-full object-cover"
                     />
                   ) : (
                     <span className="text-2xl text-gray-400">👤</span>
@@ -595,7 +595,7 @@ const RecruiterInterviews = () => {
                   {selectedInterview.interview_method === 'online' ? 'Link phỏng vấn' : 'Địa điểm'}
                 </label>
                 {selectedInterview.meeting_link ? (
-                  <a 
+                  <a
                     href={selectedInterview.meeting_link}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -604,7 +604,7 @@ const RecruiterInterviews = () => {
                     {selectedInterview.meeting_link}
                   </a>
                 ) : (
-                  <p className="text-sm text-gray-900">{selectedInterview.location || 'N/A'}</p>
+                  <p className="text-sm text-gray-900">{formatLocation(selectedInterview.location)}</p>
                 )}
               </div>
 
@@ -637,7 +637,7 @@ const RecruiterInterviews = () => {
 
               {/* Action Buttons */}
               <div className="flex justify-end space-x-3 pt-4 border-t">
-                <button 
+                <button
                   onClick={() => setSelectedInterview(null)}
                   className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
                 >
@@ -645,7 +645,7 @@ const RecruiterInterviews = () => {
                 </button>
                 {selectedInterview.status === 'scheduled' && (
                   <>
-                    <button 
+                    <button
                       onClick={() => {
                         handleStatusUpdate(selectedInterview._id, 'completed');
                         setSelectedInterview(null);
@@ -654,7 +654,7 @@ const RecruiterInterviews = () => {
                     >
                       Đánh dấu hoàn thành
                     </button>
-                    <button 
+                    <button
                       onClick={() => {
                         handleStatusUpdate(selectedInterview._id, 'cancelled');
                         setSelectedInterview(null);
@@ -676,14 +676,14 @@ const RecruiterInterviews = () => {
         <div className="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 rounded-xl">
           <div className="flex flex-1 justify-between sm:hidden">
             <button
-              onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+              onClick={() => setPagination(prev => ({...prev, page: Math.max(1, prev.page - 1)}))}
               disabled={pagination.page === 1}
               className="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Trước
             </button>
             <button
-              onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+              onClick={() => setPagination(prev => ({...prev, page: Math.min(prev.totalPages, prev.page + 1)}))}
               disabled={pagination.page === pagination.totalPages}
               className="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -706,7 +706,7 @@ const RecruiterInterviews = () => {
             <div>
               <nav className="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
                 <button
-                  onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                  onClick={() => setPagination(prev => ({...prev, page: Math.max(1, prev.page - 1)}))}
                   disabled={pagination.page === 1}
                   className="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -715,23 +715,22 @@ const RecruiterInterviews = () => {
                     <path fillRule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clipRule="evenodd" />
                   </svg>
                 </button>
-                
-                {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((page) => (
+
+                {Array.from({length: pagination.totalPages}, (_, i) => i + 1).map((page) => (
                   <button
                     key={page}
-                    onClick={() => setPagination(prev => ({ ...prev, page }))}
-                    className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold ${
-                      page === pagination.page
+                    onClick={() => setPagination(prev => ({...prev, page}))}
+                    className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold ${page === pagination.page
                         ? 'z-10 bg-blue-600 text-white focus:outline-2 focus:outline-offset-2 focus:outline-blue-600'
                         : 'text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0'
-                    }`}
+                      }`}
                   >
                     {page}
                   </button>
                 ))}
-                
+
                 <button
-                  onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
+                  onClick={() => setPagination(prev => ({...prev, page: Math.min(prev.totalPages, prev.page + 1)}))}
                   disabled={pagination.page === pagination.totalPages}
                   className="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
                 >

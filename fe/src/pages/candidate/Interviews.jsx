@@ -1,6 +1,7 @@
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import candidateService from '@/services/candidateService';
 import {useEffect, useState} from 'react';
+import {formatLocation} from '@/utils/formatters';
 import {FiCalendar, FiClock, FiMapPin, FiVideo, FiMonitor, FiUser, FiInfo, FiX, FiCheckCircle} from 'react-icons/fi';
 import {toast} from 'react-toastify';
 
@@ -309,7 +310,7 @@ const CandidateInterviews = () => {
                                         </div>
                                     ) : <span className="text-gray-500 italic">Chưa cập nhật link</span>
                                 ) : (
-                                    <p className="text-gray-900">{selectedInterview.location || 'Chưa cập nhật địa điểm'}</p>
+                                    <p className="text-gray-900">{formatLocation(selectedInterview.location)}</p>
                                 )}
                             </div>
 

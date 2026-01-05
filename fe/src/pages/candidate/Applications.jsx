@@ -1,6 +1,7 @@
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import candidateService from '@/services/candidateService';
 import {useEffect, useState} from 'react';
+import {formatLocation} from '@/utils/formatters';
 import {FiBriefcase, FiCalendar, FiClock, FiDollarSign, FiEye, FiFileText, FiMapPin, FiTrash2} from 'react-icons/fi';
 import {useNavigate} from 'react-router';
 import {toast} from 'react-toastify';
@@ -219,7 +220,7 @@ const CandidateApplications = () => {
                     </span>
                     <span className="flex items-center">
                       <FiMapPin className="w-4 h-4 mr-1" />
-                      {application.job_id?.location?.city || application.job_id?.location || 'Remote'}
+                      {formatLocation(application.job_id?.location)}
                     </span>
                     <span className="flex items-center">
                       <FiBriefcase className="w-4 h-4 mr-1" />
@@ -307,7 +308,7 @@ const CandidateApplications = () => {
                 <div className="flex flex-wrap gap-3 text-sm">
                   <span className="bg-white px-3 py-1.5 rounded-lg flex items-center">
                     <FiMapPin className="w-4 h-4 mr-1.5 text-blue-600" />
-                    {selectedApplication.job_id?.location?.city || selectedApplication.job_id?.location || 'Remote'}
+                    {formatLocation(selectedApplication.job_id?.location)}
                   </span>
                   <span className="bg-white px-3 py-1.5 rounded-lg flex items-center">
                     <FiBriefcase className="w-4 h-4 mr-1.5 text-green-600" />

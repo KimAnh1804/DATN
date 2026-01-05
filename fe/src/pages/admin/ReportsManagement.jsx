@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import {useEffect, useState} from 'react';
+import {toast} from 'react-toastify';
 import adminService from '../../services/adminService';
 
 const ReportsManagement = () => {
@@ -27,15 +27,15 @@ const ReportsManagement = () => {
     try {
       setLoading(true);
       const params = {};
-      
+
       // Add filters to params
       if (filters.status) params.status = filters.status;
       if (filters.priority) params.priority = filters.priority;
       if (filters.type) params.type = filters.type;
       if (filters.search) params.search = filters.search;
-      
+
       const response = await adminService.getReports(params);
-      
+
       if (response.data) {
         const reportsData = response.data || [];
         setReports(reportsData);
@@ -55,33 +55,33 @@ const ReportsManagement = () => {
 
   const handleStatusChange = async (reportId, newStatus, notes = '') => {
     try {
-      setActionLoading(prev => ({ ...prev, [reportId]: true }));
-      
+      setActionLoading(prev => ({...prev, [reportId]: true}));
+
       const response = await adminService.updateReportStatus(reportId, {
         status: newStatus,
         admin_notes: notes
       });
-      
+
       if (response.data?.success) {
         // Update local state
-        setReports(reports.map(report => 
+        setReports(reports.map(report =>
           report._id === reportId || report.id === reportId
-            ? { 
-                ...report, 
-                status: newStatus,
-                resolved_at: newStatus === 'resolved' ? new Date().toISOString() : null,
-                admin_notes: notes || report.admin_notes
-              } 
+            ? {
+              ...report,
+              status: newStatus,
+              resolved_at: newStatus === 'resolved' ? new Date().toISOString() : null,
+              admin_notes: notes || report.admin_notes
+            }
             : report
         ));
-        
+
         const statusLabels = {
           pending: 'chờ xử lý',
           investigating: 'đang điều tra',
           resolved: 'đã giải quyết',
           dismissed: 'đã bác bỏ'
         };
-        
+
         toast.success(`Đã cập nhật báo cáo thành ${statusLabels[newStatus]}`);
       } else {
         throw new Error('Failed to update report status');
@@ -90,21 +90,21 @@ const ReportsManagement = () => {
       console.error('Error updating report status:', error);
       toast.error('Không thể cập nhật trạng thái báo cáo');
     } finally {
-      setActionLoading(prev => ({ ...prev, [reportId]: false }));
+      setActionLoading(prev => ({...prev, [reportId]: false}));
     }
   };
 
   const handleSearch = (e) => {
-    setFilters({ ...filters, search: e.target.value, page: 1 });
+    setFilters({...filters, search: e.target.value, page: 1});
   };
 
   const handleFilterChange = (key, value) => {
-    setFilters({ ...filters, [key]: value, page: 1 });
+    setFilters({...filters, [key]: value, page: 1});
   };
 
   const handleSelectReport = (reportId) => {
-    setSelectedReports(prev => 
-      prev.includes(reportId) 
+    setSelectedReports(prev =>
+      prev.includes(reportId)
         ? prev.filter(id => id !== reportId)
         : [...prev, reportId]
     );
@@ -112,8 +112,8 @@ const ReportsManagement = () => {
 
   const handleSelectAll = () => {
     setSelectedReports(
-      selectedReports.length === reports.length 
-        ? [] 
+      selectedReports.length === reports.length
+        ? []
         : reports.map(report => report._id || report.id)
     );
   };
@@ -121,7 +121,7 @@ const ReportsManagement = () => {
   const handleExportReports = async () => {
     try {
       const reportDate = new Date().toLocaleDateString('vi-VN');
-      
+
       // Summary section
       const summaryHeaders = ['Thông tin báo cáo', 'Giá trị'];
       const summaryRows = [
@@ -132,7 +132,7 @@ const ReportsManagement = () => {
         ['Đã giải quyết', reports.filter(r => r.status === 'resolved').length],
         ['Đã bác bỏ', reports.filter(r => r.status === 'dismissed').length]
       ];
-      
+
       // Details section
       const headers = ['STT', 'Tiêu đề', 'Loại vi phạm', 'Mức độ', 'Người báo cáo', 'Đối tượng bị báo cáo', 'Trạng thái', 'Ngày tạo'];
       const rows = reports.map((report, index) => {
@@ -142,33 +142,33 @@ const ReportsManagement = () => {
           index + 1,
           report.title || '',
           (report.type || report.report_type) === 'job_content' ? 'Nội dung việc làm' :
-          (report.type || report.report_type) === 'spam' ? 'Spam' :
-          (report.type || report.report_type) === 'harassment' ? 'Quấy rối' :
-          (report.type || report.report_type) === 'fraud' ? 'Lừa đảo' : 'Khác',
+            (report.type || report.report_type) === 'spam' ? 'Spam' :
+              (report.type || report.report_type) === 'harassment' ? 'Quấy rối' :
+                (report.type || report.report_type) === 'fraud' ? 'Lừa đảo' : 'Khác',
           report.priority === 'urgent' ? 'Khẩn cấp' :
-          report.priority === 'high' ? 'Cao' :
-          report.priority === 'medium' ? 'Trung bình' : 'Thấp',
+            report.priority === 'high' ? 'Cao' :
+              report.priority === 'medium' ? 'Trung bình' : 'Thấp',
           reporterInfo.name,
           reportedUserInfo.name,
           report.status === 'pending' ? 'Chờ xử lý' :
-          report.status === 'investigating' ? 'Đang điều tra' :
-          report.status === 'resolved' ? 'Đã giải quyết' : 'Đã bác bỏ',
+            report.status === 'investigating' ? 'Đang điều tra' :
+              report.status === 'resolved' ? 'Đã giải quyết' : 'Đã bác bỏ',
           formatDate(report.created_at)
         ];
       });
-      
+
       const BOM = '\uFEFF';
-      const csvContent = BOM + 
+      const csvContent = BOM +
         'BÁO CÁO VI PHẠM\n\n' +
-        [summaryHeaders, ...summaryRows].map(row => 
+        [summaryHeaders, ...summaryRows].map(row =>
           row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
         ).join('\n') +
         '\n\nCHI TIẾT BÁO CÁO\n' +
-        [headers, ...rows].map(row => 
+        [headers, ...rows].map(row =>
           row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
         ).join('\n');
-      
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+      const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -205,7 +205,7 @@ const ReportsManagement = () => {
         other: reports.filter(r => (r.type || r.report_type) === 'other').length
       }
     };
-    
+
     toast.info(`Thống kê vi phạm:\n- Tổng: ${stats.total}\n- Chờ xử lý: ${stats.byStatus.pending}\n- Đang điều tra: ${stats.byStatus.investigating}\n- Đã giải quyết: ${stats.byStatus.resolved}`, {
       autoClose: 5000
     });
@@ -226,18 +226,18 @@ const ReportsManagement = () => {
     if (!window.confirm(`Bạn có chắc muốn đánh dấu ${selectedReports.length} báo cáo là "${statusLabels[newStatus]}"?`)) return;
 
     try {
-      setActionLoading(prev => ({ ...prev, bulk: true }));
-      
-      const promises = selectedReports.map(reportId => 
-        adminService.updateReportStatus(reportId, { status: newStatus })
+      setActionLoading(prev => ({...prev, bulk: true}));
+
+      const promises = selectedReports.map(reportId =>
+        adminService.updateReportStatus(reportId, {status: newStatus})
       );
 
       await Promise.all(promises);
-      
+
       setReports(reports.map(report => {
         const reportId = getReportId(report);
         if (selectedReports.includes(reportId)) {
-          return { ...report, status: newStatus };
+          return {...report, status: newStatus};
         }
         return report;
       }));
@@ -248,7 +248,7 @@ const ReportsManagement = () => {
       console.error('Error in bulk status change:', error);
       toast.error('Có lỗi xảy ra khi cập nhật hàng loạt');
     } finally {
-      setActionLoading(prev => ({ ...prev, bulk: false }));
+      setActionLoading(prev => ({...prev, bulk: false}));
     }
   };
 
@@ -264,7 +264,7 @@ const ReportsManagement = () => {
     }
     return report.reporter || {
       name: 'N/A',
-      email: 'N/A', 
+      email: 'N/A',
       role: 'user'
     };
   };
@@ -301,7 +301,7 @@ const ReportsManagement = () => {
       resolved: 'bg-green-100 text-green-800',
       dismissed: 'bg-gray-100 text-gray-800'
     };
-    
+
     const labels = {
       pending: 'Chờ xử lý',
       investigating: 'Đang điều tra',
@@ -323,7 +323,7 @@ const ReportsManagement = () => {
       high: 'bg-red-100 text-red-800',
       urgent: 'bg-purple-100 text-purple-800'
     };
-    
+
     const labels = {
       low: 'Thấp',
       medium: 'Trung bình',
@@ -346,7 +346,7 @@ const ReportsManagement = () => {
       fraud: 'bg-purple-100 text-purple-800',
       other: 'bg-gray-100 text-gray-800'
     };
-    
+
     const labels = {
       job_content: 'Nội dung việc làm',
       spam: 'Spam',
@@ -390,13 +390,13 @@ const ReportsManagement = () => {
           <p className="mt-1 text-gray-600">Xử lý các báo cáo vi phạm từ người dùng</p>
         </div>
         <div className="mt-4 sm:mt-0 flex space-x-3">
-          <button 
+          <button
             onClick={handleExportReports}
             className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
           >
             Xuất báo cáo
           </button>
-          <button 
+          <button
             onClick={handleShowStats}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
           >
@@ -420,7 +420,7 @@ const ReportsManagement = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Trạng thái
@@ -530,14 +530,14 @@ const ReportsManagement = () => {
                   Đã chọn {selectedReports.length} báo cáo
                 </span>
                 <div className="flex space-x-2">
-                  <button 
+                  <button
                     onClick={() => handleBulkStatusChange('investigating')}
                     disabled={actionLoading.bulk}
                     className="text-blue-600 hover:text-blue-700 text-sm font-medium disabled:opacity-50"
                   >
                     {actionLoading.bulk ? 'Đang xử lý...' : 'Đánh dấu đang xử lý'}
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleBulkStatusChange('resolved')}
                     disabled={actionLoading.bulk}
                     className="text-green-600 hover:text-green-700 text-sm font-medium disabled:opacity-50"
@@ -590,7 +590,7 @@ const ReportsManagement = () => {
                   const isActionLoading = actionLoading[reportId];
                   const reporterInfo = getReporterInfo(report);
                   const reportedUserInfo = getReportedUserInfo(report);
-                  
+
                   return (
                     <tr key={reportId} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -660,7 +660,7 @@ const ReportsManagement = () => {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                             </svg>
                           </button>
-                          
+
                           {report.status === 'pending' && (
                             <>
                               {/* Điều tra */}
@@ -701,7 +701,7 @@ const ReportsManagement = () => {
                               </button>
                             </>
                           )}
-                          
+
                           {report.status === 'investigating' && (
                             <>
                               {/* Giải quyết */}
@@ -742,7 +742,7 @@ const ReportsManagement = () => {
                               </button>
                             </>
                           )}
-                          
+
                           {(report.status === 'resolved' || report.status === 'dismissed') && (
                             <button
                               onClick={() => handleStatusChange(reportId, 'investigating')}
@@ -792,7 +792,7 @@ const ReportsManagement = () => {
               const isActionLoading = actionLoading[reportId];
               const reporterInfo = getReporterInfo(report);
               const reportedUserInfo = getReportedUserInfo(report);
-              
+
               return (
                 <div key={reportId} className="border-b border-gray-200 p-4 hover:bg-gray-50">
                   <div className="flex items-start justify-between mb-3">
@@ -860,7 +860,7 @@ const ReportsManagement = () => {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                         </svg>
                       </button>
-                      
+
                       {report.status === 'pending' && (
                         <>
                           <button
@@ -899,7 +899,7 @@ const ReportsManagement = () => {
                           </button>
                         </>
                       )}
-                      
+
                       {report.status === 'investigating' && (
                         <>
                           <button
@@ -938,7 +938,7 @@ const ReportsManagement = () => {
                           </button>
                         </>
                       )}
-                      
+
                       {(report.status === 'resolved' || report.status === 'dismissed') && (
                         <button
                           onClick={() => handleStatusChange(reportId, 'investigating')}
@@ -1020,9 +1020,9 @@ const ReportsManagement = () => {
 
       {/* Report Detail Modal */}
       {showReportModal && selectedReport && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-10 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-2/3 shadow-lg rounded-md bg-white max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+          <div className="relative bg-white w-full max-w-4xl shadow-2xl rounded-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
               <h3 className="text-lg font-medium text-gray-900">Chi tiết báo cáo</h3>
               <button
                 onClick={() => setShowReportModal(false)}
@@ -1033,180 +1033,182 @@ const ReportsManagement = () => {
                 </svg>
               </button>
             </div>
-            
-            <div className="space-y-4">
-              {/* Report Header */}
-              <div className="border-b pb-4">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h2 className="text-xl font-bold text-gray-900">{selectedReport.title}</h2>
-                    <p className="text-sm text-gray-600 mt-1">ID: {getReportId(selectedReport)}</p>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    {getStatusBadge(selectedReport.status)}
-                    {getPriorityBadge(selectedReport.priority)}
-                  </div>
-                </div>
-              </div>
 
-              {/* Report Type */}
-              <div className="flex items-center space-x-2">
-                <span className="text-sm font-medium text-gray-700">Loại vi phạm:</span>
-                {getTypeBadge(selectedReport.type || selectedReport.report_type)}
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Mô tả chi tiết</label>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <p className="text-sm text-gray-600 whitespace-pre-wrap">
-                    {selectedReport.description}
-                  </p>
-                </div>
-              </div>
-
-              {/* Reporter & Reported User Info */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-blue-50 p-4 rounded-lg">
-                  <h4 className="font-medium text-blue-900 mb-2">Người báo cáo</h4>
-                  <div className="space-y-1">
-                    <p className="text-sm"><span className="text-gray-600">Tên:</span> {getReporterInfo(selectedReport).name}</p>
-                    <p className="text-sm"><span className="text-gray-600">Email:</span> {getReporterInfo(selectedReport).email}</p>
-                    <p className="text-sm"><span className="text-gray-600">Vai trò:</span> {getReporterInfo(selectedReport).role}</p>
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                {/* Report Header */}
+                <div className="border-b pb-4">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900">{selectedReport.title}</h2>
+                      <p className="text-sm text-gray-600 mt-1">ID: {getReportId(selectedReport)}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {getStatusBadge(selectedReport.status)}
+                      {getPriorityBadge(selectedReport.priority)}
+                    </div>
                   </div>
                 </div>
-                <div className="bg-red-50 p-4 rounded-lg">
-                  <h4 className="font-medium text-red-900 mb-2">Đối tượng bị báo cáo</h4>
-                  <div className="space-y-1">
-                    <p className="text-sm"><span className="text-gray-600">Tên:</span> {getReportedUserInfo(selectedReport).name}</p>
-                    <p className="text-sm"><span className="text-gray-600">Email:</span> {getReportedUserInfo(selectedReport).email}</p>
-                    <p className="text-sm"><span className="text-gray-600">Vai trò:</span> {getReportedUserInfo(selectedReport).role}</p>
-                  </div>
-                </div>
-              </div>
 
-              {/* Dates */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Report Type */}
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-medium text-gray-700">Loại vi phạm:</span>
+                  {getTypeBadge(selectedReport.type || selectedReport.report_type)}
+                </div>
+
+                {/* Description */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Ngày tạo</label>
-                  <p className="mt-1 text-sm text-gray-900">{formatDate(selectedReport.created_at)}</p>
-                </div>
-                {selectedReport.resolved_at && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Ngày giải quyết</label>
-                    <p className="mt-1 text-sm text-gray-900">{formatDate(selectedReport.resolved_at)}</p>
-                  </div>
-                )}
-                {selectedReport.updated_at && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Cập nhật lần cuối</label>
-                    <p className="mt-1 text-sm text-gray-900">{formatDate(selectedReport.updated_at)}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Admin Notes */}
-              {selectedReport.admin_notes && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Ghi chú của Admin</label>
-                  <div className="bg-yellow-50 p-4 rounded-lg">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Mô tả chi tiết</label>
+                  <div className="bg-gray-50 p-4 rounded-lg">
                     <p className="text-sm text-gray-600 whitespace-pre-wrap">
-                      {selectedReport.admin_notes}
+                      {selectedReport.description}
                     </p>
                   </div>
                 </div>
-              )}
 
-              {/* Evidence Files */}
-              {(selectedReport.evidence_files?.length > 0 || selectedReport.attachments?.length > 0) && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Tệp đính kèm</label>
-                  <div className="flex flex-wrap gap-2">
-                    {(selectedReport.evidence_files || selectedReport.attachments || []).map((file, index) => (
-                      <a
-                        key={index}
-                        href={typeof file === 'string' ? file : file.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-                      >
-                        <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
-                        </svg>
-                        {typeof file === 'string' ? `Tệp ${index + 1}` : file.name}
-                      </a>
-                    ))}
+                {/* Reporter & Reported User Info */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-blue-50 p-4 rounded-lg">
+                    <h4 className="font-medium text-blue-900 mb-2">Người báo cáo</h4>
+                    <div className="space-y-1">
+                      <p className="text-sm"><span className="text-gray-600">Tên:</span> {getReporterInfo(selectedReport).name}</p>
+                      <p className="text-sm"><span className="text-gray-600">Email:</span> {getReporterInfo(selectedReport).email}</p>
+                      <p className="text-sm"><span className="text-gray-600">Vai trò:</span> {getReporterInfo(selectedReport).role}</p>
+                    </div>
+                  </div>
+                  <div className="bg-red-50 p-4 rounded-lg">
+                    <h4 className="font-medium text-red-900 mb-2">Đối tượng bị báo cáo</h4>
+                    <div className="space-y-1">
+                      <p className="text-sm"><span className="text-gray-600">Tên:</span> {getReportedUserInfo(selectedReport).name}</p>
+                      <p className="text-sm"><span className="text-gray-600">Email:</span> {getReportedUserInfo(selectedReport).email}</p>
+                      <p className="text-sm"><span className="text-gray-600">Vai trò:</span> {getReportedUserInfo(selectedReport).role}</p>
+                    </div>
                   </div>
                 </div>
-              )}
 
-              {/* Actions */}
-              <div className="flex justify-end space-x-3 pt-4 border-t">
-                <button
-                  onClick={() => setShowReportModal(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  Đóng
-                </button>
-                
-                {selectedReport.status === 'pending' && (
-                  <>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(getReportId(selectedReport), 'investigating');
-                        setShowReportModal(false);
-                      }}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
-                    >
-                      Bắt đầu điều tra
-                    </button>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(getReportId(selectedReport), 'dismissed');
-                        setShowReportModal(false);
-                      }}
-                      className="px-4 py-2 bg-gray-600 text-white rounded-md text-sm font-medium hover:bg-gray-700"
-                    >
-                      Bác bỏ
-                    </button>
-                  </>
+                {/* Dates */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Ngày tạo</label>
+                    <p className="mt-1 text-sm text-gray-900">{formatDate(selectedReport.created_at)}</p>
+                  </div>
+                  {selectedReport.resolved_at && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700">Ngày giải quyết</label>
+                      <p className="mt-1 text-sm text-gray-900">{formatDate(selectedReport.resolved_at)}</p>
+                    </div>
+                  )}
+                  {selectedReport.updated_at && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700">Cập nhật lần cuối</label>
+                      <p className="mt-1 text-sm text-gray-900">{formatDate(selectedReport.updated_at)}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Admin Notes */}
+                {selectedReport.admin_notes && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Ghi chú của Admin</label>
+                    <div className="bg-yellow-50 p-4 rounded-lg">
+                      <p className="text-sm text-gray-600 whitespace-pre-wrap">
+                        {selectedReport.admin_notes}
+                      </p>
+                    </div>
+                  </div>
                 )}
-                
-                {selectedReport.status === 'investigating' && (
-                  <>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(getReportId(selectedReport), 'resolved');
-                        setShowReportModal(false);
-                      }}
-                      className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700"
-                    >
-                      Đánh dấu đã giải quyết
-                    </button>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(getReportId(selectedReport), 'dismissed');
-                        setShowReportModal(false);
-                      }}
-                      className="px-4 py-2 bg-gray-600 text-white rounded-md text-sm font-medium hover:bg-gray-700"
-                    >
-                      Bác bỏ
-                    </button>
-                  </>
+
+                {/* Evidence Files */}
+                {(selectedReport.evidence_files?.length > 0 || selectedReport.attachments?.length > 0) && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Tệp đính kèm</label>
+                    <div className="flex flex-wrap gap-2">
+                      {(selectedReport.evidence_files || selectedReport.attachments || []).map((file, index) => (
+                        <a
+                          key={index}
+                          href={typeof file === 'string' ? file : file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+                        >
+                          <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+                          </svg>
+                          {typeof file === 'string' ? `Tệp ${index + 1}` : file.name}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
                 )}
-                
-                {(selectedReport.status === 'resolved' || selectedReport.status === 'dismissed') && (
+
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 flex justify-end space-x-3 bg-gray-50/50">
+              <button
+                onClick={() => setShowReportModal(false)}
+                className="px-6 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                Đóng
+              </button>
+
+              {selectedReport.status === 'pending' && (
+                <>
                   <button
                     onClick={() => {
                       handleStatusChange(getReportId(selectedReport), 'investigating');
                       setShowReportModal(false);
                     }}
-                    className="px-4 py-2 bg-orange-600 text-white rounded-md text-sm font-medium hover:bg-orange-700"
+                    className="px-6 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors shadow-lg shadow-blue-900/10"
                   >
-                    Mở lại báo cáo
+                    Bắt đầu điều tra
                   </button>
-                )}
-              </div>
+                  <button
+                    onClick={() => {
+                      handleStatusChange(getReportId(selectedReport), 'dismissed');
+                      setShowReportModal(false);
+                    }}
+                    className="px-6 py-2 bg-gray-600 text-white rounded-xl text-sm font-medium hover:bg-gray-700 transition-colors shadow-lg shadow-gray-900/10"
+                  >
+                    Bác bỏ
+                  </button>
+                </>
+              )}
+
+              {selectedReport.status === 'investigating' && (
+                <>
+                  <button
+                    onClick={() => {
+                      handleStatusChange(getReportId(selectedReport), 'resolved');
+                      setShowReportModal(false);
+                    }}
+                    className="px-6 py-2 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition-colors shadow-lg shadow-green-900/10"
+                  >
+                    Đánh dấu đã giải quyết
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleStatusChange(getReportId(selectedReport), 'dismissed');
+                      setShowReportModal(false);
+                    }}
+                    className="px-6 py-2 bg-gray-600 text-white rounded-xl text-sm font-medium hover:bg-gray-700 transition-colors shadow-lg shadow-gray-900/10"
+                  >
+                    Bác bỏ
+                  </button>
+                </>
+              )}
+
+              {(selectedReport.status === 'resolved' || selectedReport.status === 'dismissed') && (
+                <button
+                  onClick={() => {
+                    handleStatusChange(getReportId(selectedReport), 'investigating');
+                    setShowReportModal(false);
+                  }}
+                  className="px-6 py-2 bg-orange-600 text-white rounded-xl text-sm font-medium hover:bg-orange-700 transition-colors shadow-lg shadow-orange-900/10"
+                >
+                  Mở lại báo cáo
+                </button>
+              )}
             </div>
           </div>
         </div>

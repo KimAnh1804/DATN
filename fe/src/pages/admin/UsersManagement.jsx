@@ -1,6 +1,7 @@
 import adminService from '@/services/adminService';
 import {useEffect, useState} from 'react';
 import {toast} from 'react-toastify';
+import {formatLocation} from '@/utils/formatters';
 
 const UsersManagement = () => {
   const [users, setUsers] = useState([]);
@@ -451,7 +452,7 @@ const UsersManagement = () => {
                       )}
                       {user.candidate_profile?.location && (
                         <div className="text-xs text-gray-500 mt-1">
-                          {user.candidate_profile.location}
+                          {formatLocation(user.candidate_profile.location)}
                         </div>
                       )}
                     </td>
@@ -637,7 +638,7 @@ const UsersManagement = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700">Địa chỉ</label>
-                      <p className="mt-1 text-sm text-gray-900">{selectedUser.candidate_profile.location || 'Chưa cập nhật'}</p>
+                      <p className="mt-1 text-sm text-gray-900">{formatLocation(selectedUser.candidate_profile.location)}</p>
                     </div>
                   </div>
                 </div>

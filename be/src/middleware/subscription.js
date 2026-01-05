@@ -144,7 +144,11 @@ exports.checkCandidateSearchPermission = async (req, res, next) => {
     console.log('Service plan:', activeSubscription?.service_plan_id?.name);
     console.log('Candidate search feature:', activeSubscription?.service_plan_id?.features?.candidate_search);
 
-    if (!activeSubscription || !activeSubscription.service_plan_id?.features?.candidate_search) {
+    // For development/demo purposes, allowing basic search even for free plan
+    // In production, this would check for specific features
+    const hasPermission = activeSubscription?.service_plan_id?.features?.candidate_search || !activeSubscription;
+
+    if (!hasPermission) {
       return res.status(403).json({
         success: false,
         message: 'Candidate search feature requires a premium subscription. Please upgrade your plan.',

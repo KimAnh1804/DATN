@@ -41,7 +41,8 @@ exports.getDashboardStats = async (req, res, next) => {
       User.countDocuments({ role: 'candidate' }),
       User.countDocuments({ role: 'recruiter' }),
       Job.countDocuments({ status: 'approved' }),
-      Application.countDocuments({ application_status: 'pending' })
+      Application.countDocuments({ application_status: 'pending' }),
+      Job.countDocuments({ status: 'pending' })
     ]);
 
     const [
@@ -53,15 +54,27 @@ exports.getDashboardStats = async (req, res, next) => {
       totalCandidates,
       totalRecruiters,
       activeJobs,
-      pendingApplications
+      pendingApplications,
+      pendingJobs
     ] = stats;
+
+    // Get recent pending jobs for quick approval
+    const recentPendingJobs = await Job.find({ status: 'pending' })
+      .populate({
+        path: 'recruiter_id',
+        select: 'company_name',
+        populate: { path: 'user_id', select: 'first_name last_name' }
+      })
+      .sort('-created_at')
+      .limit(5)
+      .lean();
 
     // Get recent activities with better formatting
     const recentActivities = await UserActivity.find()
       .populate('user_id', 'email role first_name last_name')
       .sort('-created_at')
       .limit(10)
-      .lean(); // Use lean for better performance
+      .lean();
 
     // Format activities for better display
     const formattedActivities = recentActivities.map(activity => ({
@@ -80,24 +93,46 @@ exports.getDashboardStats = async (req, res, next) => {
       ip_address: activity.ip_address
     }));
 
-    // Get monthly stats for charts
-    const currentDate = new Date();
-    const lastMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
-    const previousMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 2, 1);
+    // Get stats for growth calculations (Rolling 30 days)
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
     
-    const [currentMonthUsers, lastMonthUsers, currentMonthJobs, lastMonthJobs, currentMonthApplications, lastMonthApplications] = await Promise.all([
-      User.countDocuments({ created_at: { $gte: lastMonth } }),
-      User.countDocuments({ created_at: { $gte: previousMonth, $lt: lastMonth } }),
-      Job.countDocuments({ created_at: { $gte: lastMonth } }),
-      Job.countDocuments({ created_at: { $gte: previousMonth, $lt: lastMonth } }),
-      Application.countDocuments({ created_at: { $gte: lastMonth } }),
-      Application.countDocuments({ created_at: { $gte: previousMonth, $lt: lastMonth } })
+    const [
+      newUsers30d, prevUsers30d, 
+      newJobs30d, prevJobs30d, 
+      newApps30d, prevApps30d,
+      currMonthRevArr, prevMonthRevArr
+    ] = await Promise.all([
+      User.countDocuments({ created_at: { $gte: thirtyDaysAgo } }),
+      User.countDocuments({ created_at: { $gte: sixtyDaysAgo, $lt: thirtyDaysAgo } }),
+      Job.countDocuments({ created_at: { $gte: thirtyDaysAgo } }),
+      Job.countDocuments({ created_at: { $gte: sixtyDaysAgo, $lt: thirtyDaysAgo } }),
+      Application.countDocuments({ created_at: { $gte: thirtyDaysAgo } }),
+      Application.countDocuments({ created_at: { $gte: sixtyDaysAgo, $lt: thirtyDaysAgo } }),
+      Payment.aggregate([
+        { $match: { payment_status: 'completed', created_at: { $gte: thirtyDaysAgo } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      Payment.aggregate([
+        { $match: { payment_status: 'completed', created_at: { $gte: sixtyDaysAgo, $lt: thirtyDaysAgo } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ])
     ]);
 
+    const currMonthRev = currMonthRevArr[0]?.total || 0;
+    const prevMonthRev = prevMonthRevArr[0]?.total || 0;
+
     // Calculate growth percentages
-    const userGrowthPercent = lastMonthUsers > 0 ? ((currentMonthUsers - lastMonthUsers) / lastMonthUsers) * 100 : currentMonthUsers > 0 ? 100 : 0;
-    const jobGrowthPercent = lastMonthJobs > 0 ? ((currentMonthJobs - lastMonthJobs) / lastMonthJobs) * 100 : currentMonthJobs > 0 ? 100 : 0;
-    const applicationGrowthPercent = lastMonthApplications > 0 ? ((currentMonthApplications - lastMonthApplications) / lastMonthApplications) * 100 : currentMonthApplications > 0 ? 100 : 0;
+    const calculateGrowth = (current, previous) => {
+      if (previous === 0) return current > 0 ? 100 : 0;
+      return ((current - previous) / previous) * 100;
+    };
+
+    const userGrowthPercent = calculateGrowth(newUsers30d, prevUsers30d);
+    const jobGrowthPercent = calculateGrowth(newJobs30d, prevJobs30d);
+    const applicationGrowthPercent = calculateGrowth(newApps30d, prevApps30d);
+    const revenueGrowthPercent = calculateGrowth(currMonthRev, prevMonthRev);
 
     // Get total revenue
     const revenueResult = await Payment.aggregate([
@@ -105,22 +140,6 @@ exports.getDashboardStats = async (req, res, next) => {
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
     const totalRevenue = revenueResult[0]?.total || 0;
-
-    // Calculate revenue growth (comparing current month vs last month)
-    const [currentMonthRevenue, lastMonthRevenue] = await Promise.all([
-      Payment.aggregate([
-        { $match: { payment_status: 'completed', created_at: { $gte: lastMonth } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
-      ]),
-      Payment.aggregate([
-        { $match: { payment_status: 'completed', created_at: { $gte: previousMonth, $lt: lastMonth } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
-      ])
-    ]);
-
-    const currentRevenue = currentMonthRevenue[0]?.total || 0;
-    const previousRevenue = lastMonthRevenue[0]?.total || 0;
-    const revenueGrowthPercent = previousRevenue > 0 ? ((currentRevenue - previousRevenue) / previousRevenue) * 100 : currentRevenue > 0 ? 100 : 0;
 
     res.status(200).json({
       success: true,
@@ -134,12 +153,13 @@ exports.getDashboardStats = async (req, res, next) => {
           totalCandidates,
           totalRecruiters,
           activeJobs,
-          pendingApplications
+          pendingApplications,
+          pendingJobs
         },
         monthly: {
-          newUsers: currentMonthUsers,
-          newJobs: currentMonthJobs,
-          newApplications: currentMonthApplications
+          newUsers: newUsers30d,
+          newJobs: newJobs30d,
+          newApplications: newApps30d
         },
         growth: {
           userGrowthPercent: userGrowthPercent.toFixed(1),
@@ -147,8 +167,9 @@ exports.getDashboardStats = async (req, res, next) => {
           applicationGrowthPercent: applicationGrowthPercent.toFixed(1),
           revenueGrowthPercent: revenueGrowthPercent.toFixed(1)
         },
-        totalRevenue: Math.round(totalRevenue / 1000000), // Convert to millions
-        recentActivities: formattedActivities
+        totalRevenue: Math.round(totalRevenue / 1000000),
+        recentActivities: formattedActivities,
+        recentPendingJobs
       }
     });
   } catch (error) {
@@ -928,34 +949,59 @@ exports.getJobs = async (req, res, next) => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
     const searchFilters = getSearchParams(req);
-    const { status } = req.query;
+    const { status, category_id } = req.query;
     
-    const query = { ...searchFilters };
+    // Create base query WITHOUT status for stats
+    const baseQuery = { ...searchFilters };
+    if (category_id) {
+      baseQuery.categories = category_id;
+    }
+    // Remove status from baseQuery if it was added by getSearchParams
+    delete baseQuery.status;
 
-    // Filter by status
+    const query = { ...baseQuery };
+
+    // Filter by status for the main list
     if (status) {
       query.status = status;
     }
 
-    const jobsQuery = Job.find(query)
-      .populate({
-        path: 'recruiter_id',
-        select: 'company_name',
-        populate: {
-          path: 'user_id',
-          select: 'first_name last_name email phone'
-        }
-      })
-      .populate('categories', 'name description')
-      .populate({
-        path: 'applications',
-        select: 'application_status'
-      });
+    const [jobs, totalJobs, stats] = await Promise.all([
+      applyPagination(
+        Job.find(query)
+          .populate({
+            path: 'recruiter_id',
+            select: 'company_name',
+            populate: {
+              path: 'user_id',
+              select: 'first_name last_name email phone'
+            }
+          })
+          .populate('categories', 'name description')
+          .populate({
+            path: 'applications',
+            select: 'application_status'
+          }),
+        page,
+        limit,
+        skip
+      ),
+      Job.countDocuments(query),
+      Promise.all([
+        Job.countDocuments(baseQuery),
+        Job.countDocuments({ ...baseQuery, status: 'pending' }),
+        Job.countDocuments({ ...baseQuery, status: 'approved' }),
+        Job.countDocuments({ ...baseQuery, status: 'rejected' })
+      ])
+    ]);
 
-    const jobs = await applyPagination(jobsQuery, page, limit, skip);
-    const totalJobs = await Job.countDocuments(query);
+    const [total, pending, approved, rejected] = stats;
 
-    res.status(200).json(buildPaginationResponse(jobs, totalJobs, page, limit));
+    const response = buildPaginationResponse(jobs, totalJobs, page, limit);
+    res.status(200).json({
+      ...response,
+      stats: { total, pending, approved, rejected }
+    });
   } catch (error) {
     next(error);
   }

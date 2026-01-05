@@ -1,12 +1,13 @@
 import CandidateRecommendations from '@/components/common/CandidateRecommendations';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import recruiterService from '@/services/recruiterService';
-import { useEffect, useState } from 'react';
-import { FiArrowLeft, FiBriefcase, FiUsers } from 'react-icons/fi';
-import { Link, useParams } from 'react-router';
+import {formatLocation} from '@/utils/formatters';
+import {useEffect, useState} from 'react';
+import {FiArrowLeft, FiBriefcase, FiUsers} from 'react-icons/fi';
+import {Link, useParams} from 'react-router';
 
 const JobCandidateRecommendations = () => {
-  const { jobId } = useParams();
+  const {jobId} = useParams();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -22,7 +23,7 @@ const JobCandidateRecommendations = () => {
       setLoading(true);
       setError(null);
       const response = await recruiterService.getMyJobById(jobId);
-      
+
       if (response.success) {
         setJob(response.data);
       }
@@ -44,7 +45,7 @@ const JobCandidateRecommendations = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
             <p className="text-red-600 mb-4">{error || 'Không tìm thấy công việc'}</p>
-            <Link 
+            <Link
               to="/recruiter/jobs"
               className="inline-flex items-center text-primary-600 hover:text-primary-700 font-medium"
             >
@@ -62,14 +63,14 @@ const JobCandidateRecommendations = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-6">
-          <Link 
+          <Link
             to="/recruiter/jobs"
             className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-4"
           >
             <FiArrowLeft className="w-4 h-4 mr-2" />
             Quay lại danh sách công việc
           </Link>
-          
+
           <div className="bg-white rounded-lg shadow-sm p-6">
             <div className="flex items-start space-x-4">
               <div className="p-3 bg-blue-100 rounded-lg">
@@ -97,7 +98,7 @@ const JobCandidateRecommendations = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="bg-white rounded-lg shadow-sm p-4">
             <p className="text-sm text-gray-600 mb-1">Vị trí</p>
-            <p className="font-semibold text-gray-900">{job.location?.city || 'N/A'}</p>
+            <p className="font-semibold text-gray-900">{formatLocation(job.location)}</p>
           </div>
           <div className="bg-white rounded-lg shadow-sm p-4">
             <p className="text-sm text-gray-600 mb-1">Loại hình</p>
@@ -106,8 +107,8 @@ const JobCandidateRecommendations = () => {
           <div className="bg-white rounded-lg shadow-sm p-4">
             <p className="text-sm text-gray-600 mb-1">Kinh nghiệm yêu cầu</p>
             <p className="font-semibold text-gray-900">
-              {job.experience_required 
-                ? `${job.experience_required} năm` 
+              {job.experience_required
+                ? `${job.experience_required} năm`
                 : 'Không yêu cầu'}
             </p>
           </div>
@@ -129,11 +130,11 @@ const JobCandidateRecommendations = () => {
             </div>
           </div>
 
-          <CandidateRecommendations 
-            jobId={jobId} 
-            limit={20} 
-            showTitle={false} 
-            showReasons={true} 
+          <CandidateRecommendations
+            jobId={jobId}
+            limit={20}
+            showTitle={false}
+            showReasons={true}
           />
         </div>
 
@@ -148,7 +149,7 @@ const JobCandidateRecommendations = () => {
             <div className="flex-1">
               <h3 className="text-sm font-medium text-blue-900">Lưu ý</h3>
               <p className="text-sm text-blue-700 mt-1">
-                Độ phù hợp được tính toán dựa trên nhiều yếu tố như kỹ năng, kinh nghiệm, học vấn và lịch sử ứng tuyển của ứng viên. 
+                Độ phù hợp được tính toán dựa trên nhiều yếu tố như kỹ năng, kinh nghiệm, học vấn và lịch sử ứng tuyển của ứng viên.
                 Bạn nên xem xét kỹ hồ sơ trước khi đưa ra quyết định.
               </p>
             </div>

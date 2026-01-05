@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fi';
 import {MdCategory} from 'react-icons/md';
 import {Link, useNavigate} from 'react-router';
+import {formatLocation} from '@/utils/formatters';
 
 const Home = () => {
   const navigate = useNavigate();
@@ -536,7 +537,7 @@ const Home = () => {
                     <div className="flex flex-wrap gap-2">
                       <span className="inline-flex items-center px-3 py-1 rounded-lg bg-blue-900/30 text-blue-300 text-xs font-medium border border-blue-800/50">
                         <FiMapPin className="w-3 h-3 mr-1" />
-                        {job.location?.city || job.location || 'Remote'}
+                        {formatLocation(job.location)}
                       </span>
                       <span className="inline-flex items-center px-3 py-1 rounded-lg bg-purple-900/30 text-purple-300 text-xs font-medium border border-purple-800/50">
                         <FiClock className="w-3 h-3 mr-1" />

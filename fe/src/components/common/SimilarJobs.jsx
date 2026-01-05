@@ -9,6 +9,7 @@ import {
   FiTrendingUp
 } from 'react-icons/fi';
 import {Link} from 'react-router';
+import {formatLocation} from '@/utils/formatters';
 
 /**
  * SimilarJobs Component
@@ -117,7 +118,7 @@ const SimilarJobs = ({jobId, limit = 5}) => {
               {job.location && (
                 <div className="flex items-center">
                   <FiMapPin className="w-3.5 h-3.5 mr-2 text-red-400" />
-                  {job.location?.city || job.location}
+                  {formatLocation(job.location)}
                 </div>
               )}
               {(job.salary_min || job.salary_max) && (

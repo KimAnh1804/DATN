@@ -1,5 +1,9 @@
+const mongoose = require('mongoose');
 const Candidate = require('../models/Candidate');
 const User = require('../models/User');
+const Recruiter = require('../models/Recruiter');
+const Job = require('../models/Job');
+const Application = require('../models/Application');
 const { getPaginationParams, buildPaginationResponse, applyPagination, getSearchParams } = require('../utils/pagination');
 const { incrementCVDownload } = require('../middleware/subscription');
 
@@ -11,8 +15,21 @@ exports.searchCandidates = async (req, res, next) => {
     const { page, limit, skip } = getPaginationParams(req);
     const searchFilters = getSearchParams(req);
     const { skills, experience_level, education_level, location } = req.query;
-    
-    let query = { ...searchFilters };
+
+    const recruiter = await Recruiter.findOne({ user_id: req.user.id });
+    if (!recruiter) {
+      return res.status(404).json({ success: false, message: 'Recruiter profile not found' });
+    }
+
+    // Get all jobs by this recruiter to find their applicants
+    const jobs = await Job.find({ recruiter_id: recruiter._id }).select('_id');
+    const jobIds = jobs.map(j => j._id);
+
+    // Get all candidate IDs who have applied to these jobs
+    const applications = await Application.find({ job_id: { $in: jobIds } }).select('candidate_id');
+    const applicantIds = [...new Set(applications.map(a => a.candidate_id.toString()))];
+
+    let query = { ...searchFilters, _id: { $in: applicantIds } };
     
     // Skills filter
     if (skills) {
@@ -40,10 +57,62 @@ exports.searchCandidates = async (req, res, next) => {
       .select('-cv_file_url') // Don't expose CV URLs in search
       .sort('-updated_at');
     
-    const candidates = await applyPagination(candidatesQuery, page, limit, skip);
+    const candidatesRaw = await applyPagination(candidatesQuery, page, limit, skip);
     const total = await Candidate.countDocuments(query);
     
-    res.status(200).json(buildPaginationResponse(candidates, total, page, limit));
+    // Map candidates to structure expected by frontend
+    const candidates = candidatesRaw.map(c => ({
+      _id: c._id,
+      fullName: c.user_id ? `${c.user_id.first_name || ''} ${c.user_id.last_name || ''}`.trim() : 'Ẩn danh',
+      avatar: c.user_id?.avatar_url,
+      email: c.user_id?.email,
+      phone: c.user_id?.phone,
+      experience: c.experience_years || 0,
+      skills: c.skills_detailed?.map(s => s.skill_name) || [],
+      expectedSalary: c.salary_expectation?.min || 0,
+      location: c.city || c.address || 'Chưa cập nhật',
+      education: c.education_level
+    }));
+
+    // Calculate basic stats for this recruiter's applicant pool
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    
+    let stats = {
+      newThisWeek: 0,
+      averageExperience: 0,
+      topSkills: []
+    };
+
+    if (applicantIds.length > 0) {
+      const [newThisWeekCount, avgExpResult] = await Promise.all([
+        Candidate.countDocuments({ 
+          _id: { $in: applicantIds },
+          created_at: { $gte: oneWeekAgo } 
+        }),
+        Candidate.aggregate([
+          { $match: { _id: { $in: applicantIds.map(id => new mongoose.Types.ObjectId(id)) } } },
+          { $group: { _id: null, avgExp: { $avg: '$experience_years' } } }
+        ])
+      ]);
+
+      stats.newThisWeek = newThisWeekCount || 0;
+      stats.averageExperience = Math.round((avgExpResult[0]?.avgExp || 0) * 10) / 10;
+    }
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        candidates,
+        total,
+        stats,
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(total / limit)
+        }
+      }
+    });
   } catch (error) {
     next(error);
   }
@@ -54,6 +123,26 @@ exports.searchCandidates = async (req, res, next) => {
 // @access  Private/Recruiter with Premium
 exports.getCandidateProfile = async (req, res, next) => {
   try {
+    const recruiter = await Recruiter.findOne({ user_id: req.user.id });
+    if (!recruiter) {
+      return res.status(404).json({ success: false, message: 'Recruiter profile not found' });
+    }
+
+    // Check if this candidate has applied to any of the recruiter's jobs
+    const jobs = await Job.find({ recruiter_id: recruiter._id }).select('_id');
+    const jobIds = jobs.map(j => j._id);
+    const hasApplied = await Application.exists({ 
+      candidate_id: req.params.id, 
+      job_id: { $in: jobIds } 
+    });
+
+    if (!hasApplied) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only view candidates who have applied to your jobs.'
+      });
+    }
+
     const candidate = await Candidate.findById(req.params.id)
       .populate('user_id', 'first_name last_name email phone avatar_url');
     
@@ -64,9 +153,30 @@ exports.getCandidateProfile = async (req, res, next) => {
       });
     }
     
+    // Map to structure expected by frontend modal
+    const mappedCandidate = {
+      _id: candidate._id,
+      fullName: candidate.user_id ? `${candidate.user_id.first_name || ''} ${candidate.user_id.last_name || ''}`.trim() : 'Ẩn danh',
+      avatar: candidate.user_id?.avatar_url,
+      email: candidate.user_id?.email,
+      phone: candidate.user_id?.phone,
+      experience: candidate.experience_years || 0,
+      location: candidate.city || candidate.address || 'Chưa cập nhật',
+      expectedSalary: candidate.salary_expectation?.min || 0,
+      education: candidate.education_level,
+      skills: candidate.skills_detailed?.map(s => s.skill_name) || [],
+      summary: candidate.bio,
+      workExperience: candidate.experience?.map(exp => ({
+        position: exp.position,
+        company: exp.company_name,
+        duration: `${exp.start_date ? new Date(exp.start_date).getFullYear() : ''} - ${exp.is_current ? 'Hiện tại' : (exp.end_date ? new Date(exp.end_date).getFullYear() : '')}`,
+        description: exp.description
+      })) || []
+    };
+    
     res.status(200).json({
       success: true,
-      data: candidate
+      data: mappedCandidate
     });
   } catch (error) {
     next(error);
@@ -78,6 +188,26 @@ exports.getCandidateProfile = async (req, res, next) => {
 // @access  Private/Recruiter with CV download feature
 exports.downloadCandidateCV = async (req, res, next) => {
   try {
+    const recruiter = await Recruiter.findOne({ user_id: req.user.id });
+    if (!recruiter) {
+      return res.status(404).json({ success: false, message: 'Recruiter profile not found' });
+    }
+
+    // Check if this candidate has applied to any of the recruiter's jobs
+    const jobs = await Job.find({ recruiter_id: recruiter._id }).select('_id');
+    const jobIds = jobs.map(j => j._id);
+    const hasApplied = await Application.exists({ 
+      candidate_id: req.params.id, 
+      job_id: { $in: jobIds } 
+    });
+
+    if (!hasApplied) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only download CVs of candidates who have applied to your jobs.'
+      });
+    }
+
     const candidate = await Candidate.findById(req.params.id);
     
     if (!candidate) {

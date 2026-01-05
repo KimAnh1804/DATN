@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Link} from 'react-router';
 import {useSelector} from 'react-redux';
 import candidateService from '@/services/candidateService';
+import {formatLocation} from '@/utils/formatters';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 
 const CandidateDashboard = () => {
@@ -245,7 +246,7 @@ const CandidateDashboard = () => {
                   <h3 className="font-bold text-gray-900 group-hover:text-blue-700 clamp-1">{job.title || job.job_title}</h3>
                   <p className="text-sm text-gray-500 mt-1 mb-2 font-medium">{job.company_name || 'Công ty ẩn danh'}</p>
                   <div className="flex flex-wrap gap-2 text-xs">
-                    <span className="bg-gray-100 px-2 py-1 rounded-md text-gray-600 font-medium">{job.location || 'Toàn quốc'}</span>
+                    <span className="bg-gray-100 px-2 py-1 rounded-md text-gray-600 font-medium">{formatLocation(job.location)}</span>
                     <span className="bg-green-100 px-2 py-1 rounded-md text-green-700 font-medium">{job.salary_range || 'Thỏa thuận'}</span>
                   </div>
                 </div>

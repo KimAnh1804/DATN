@@ -1,6 +1,6 @@
 import aiService from '@/services/aiService';
 import PropTypes from 'prop-types';
-import { useEffect, useState } from 'react';
+import {useEffect, useState} from 'react';
 import {
   FiBriefcase,
   FiDollarSign,
@@ -10,13 +10,14 @@ import {
   FiTrendingUp,
   FiX
 } from 'react-icons/fi';
-import { Link } from 'react-router';
+import {Link} from 'react-router';
+import {formatLocation} from '@/utils/formatters';
 
 /**
  * JobRecommendations Component
  * Displays AI-powered job recommendations for candidates
  */
-const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true }) => {
+const JobRecommendations = ({limit = 5, showTitle = true, showReasons = true}) => {
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -30,16 +31,16 @@ const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true })
     try {
       setLoading(true);
       setError(null);
-      const response = await aiService.getJobRecommendations({ limit });
-      
+      const response = await aiService.getJobRecommendations({limit});
+
       if (response.success) {
         // Transform data to handle both old and new formats
         const transformedData = (response.data || []).map(rec => {
           // Check if recommended_entity_id is populated (old format from DB)
-          const job = rec.recommended_entity_id && typeof rec.recommended_entity_id === 'object' 
-            ? rec.recommended_entity_id 
+          const job = rec.recommended_entity_id && typeof rec.recommended_entity_id === 'object'
+            ? rec.recommended_entity_id
             : null;
-          
+
           return {
             _id: rec._id,
             job_id: job?._id || job?.id || rec.job_id || rec.recommended_entity_id,
@@ -118,7 +119,7 @@ const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true })
     return (
       <div className="bg-red-50 border border-red-200 rounded-lg p-4">
         <p className="text-red-600 text-sm">{error}</p>
-        <button 
+        <button
           onClick={fetchRecommendations}
           className="mt-2 text-sm text-red-700 hover:text-red-800 font-medium"
         >
@@ -155,7 +156,7 @@ const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true })
               Việc làm được đề xuất cho bạn
             </h3>
           </div>
-          <button 
+          <button
             onClick={fetchRecommendations}
             className="text-sm text-primary-600 hover:text-primary-700 font-medium"
           >
@@ -165,8 +166,8 @@ const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true })
       )}
 
       {visibleRecommendations.map((rec) => (
-        <div 
-          key={rec._id} 
+        <div
+          key={rec._id}
           className="bg-white rounded-lg shadow hover:shadow-md transition-shadow border border-gray-100 relative group"
         >
           {/* Dismiss button */}
@@ -178,7 +179,7 @@ const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true })
             <FiX className="w-4 h-4 text-gray-600" />
           </button>
 
-          <Link 
+          <Link
             to={`/jobs/${rec.job_id}`}
             onClick={() => handleJobClick(rec._id)}
             className="block p-4"
@@ -205,7 +206,7 @@ const JobRecommendations = ({ limit = 5, showTitle = true, showReasons = true })
               {rec.location && (
                 <div className="flex items-center">
                   <FiMapPin className="w-4 h-4 mr-1 text-gray-400" />
-                  {rec.location}
+                  {formatLocation(rec.location)}
                 </div>
               )}
               {rec.job_type && (

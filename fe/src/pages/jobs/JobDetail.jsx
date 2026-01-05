@@ -22,6 +22,7 @@ import {MdWorkOutline} from 'react-icons/md';
 import {useSelector} from 'react-redux';
 import {Link, useNavigate, useParams} from 'react-router';
 import {toast} from 'react-toastify';
+import {formatLocation} from '@/utils/formatters';
 
 const JobDetail = () => {
   const {id} = useParams();
@@ -319,7 +320,7 @@ const JobDetail = () => {
                   <div className="flex flex-wrap gap-3 text-sm text-slate-300 mb-6">
                     <span className="flex items-center bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
                       <FiMapPin className="w-4 h-4 mr-2 text-red-400" />
-                      {job.location?.city || (typeof job.location === 'string' ? job.location : 'Remote')}
+                      {formatLocation(job.location)}
                     </span>
                     <span className="flex items-center bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
                       <FiBriefcase className="w-4 h-4 mr-2 text-green-400" />

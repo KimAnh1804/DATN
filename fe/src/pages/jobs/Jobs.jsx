@@ -20,6 +20,7 @@ import {MdCategory, MdWorkOutline} from 'react-icons/md';
 import {useSelector} from 'react-redux';
 import {Link, useNavigate, useSearchParams} from 'react-router';
 import {toast} from 'react-toastify';
+import {formatLocation} from '@/utils/formatters';
 
 const Jobs = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -490,7 +491,7 @@ const Jobs = () => {
                               </span>
                               <span className="flex items-center text-slate-400 text-sm bg-slate-800/50 px-3 py-1.5 rounded-lg">
                                 <FiMapPin className="w-4 h-4 mr-2 text-blue-400" />
-                                {job.location?.city || job.location || 'Remote'}
+                                {formatLocation(job.location)}
                               </span>
                               <span className="flex items-center text-slate-400 text-sm bg-slate-800/50 px-3 py-1.5 rounded-lg">
                                 <FiBriefcase className="w-4 h-4 mr-2 text-purple-400" />

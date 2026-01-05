@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
-import { FaDownload, FaEye, FaSearch, FaTimes, FaUserPlus } from 'react-icons/fa';
-import { toast } from 'react-toastify';
+import {useEffect, useState} from 'react';
+import {FaDownload, FaEye, FaSearch, FaTimes, FaUserPlus} from 'react-icons/fa';
+import {toast} from 'react-toastify';
 import recruiterService from '../../services/recruiterService';
+import {formatLocation} from '../../utils/formatters';
 
 const Candidates = () => {
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedCandidates, setSelectedCandidates] = useState([]);
-  
+
   // Filters and search
   const [filters, setFilters] = useState({
     keyword: '',
@@ -19,17 +20,17 @@ const Candidates = () => {
     salaryRange: '',
     jobType: ''
   });
-  
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCandidates, setTotalCandidates] = useState(0);
   const candidatesPerPage = 10;
-  
+
   // Modal state
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [showCandidateModal, setShowCandidateModal] = useState(false);
-  
+
   // Stats
   const [stats, setStats] = useState({
     totalCandidates: 0,
@@ -42,7 +43,7 @@ const Candidates = () => {
     try {
       setLoading(true);
       setError(null);
-      
+
       const queryParams = {
         page: currentPage,
         limit: candidatesPerPage,
@@ -50,14 +51,14 @@ const Candidates = () => {
           Object.entries(filters).filter(([key, value]) => value && value.trim())
         )
       };
-      
+
       const response = await recruiterService.searchCandidates(queryParams);
-      
+
       if (response.success) {
         setCandidates(response.data.candidates || []);
         setTotalPages(Math.ceil((response.data.total || 0) / candidatesPerPage));
         setTotalCandidates(response.data.total || 0);
-        
+
         // Update stats
         setStats({
           totalCandidates: response.data.total || 0,
@@ -246,7 +247,7 @@ const Candidates = () => {
                 />
               </div>
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Kinh nghiệm
@@ -263,7 +264,7 @@ const Candidates = () => {
                 <option value="5+">5+ năm</option>
               </select>
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Địa điểm
@@ -276,7 +277,7 @@ const Candidates = () => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Kỹ năng
@@ -301,12 +302,7 @@ const Candidates = () => {
               </h2>
               {selectedCandidates.length > 0 && (
                 <div className="flex space-x-2">
-                  <button className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
-                    Mời phỏng vấn ({selectedCandidates.length})
-                  </button>
-                  <button className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">
-                    Tải CV ({selectedCandidates.length})
-                  </button>
+                  <span className="text-sm text-gray-500 italic"> Đã chọn {selectedCandidates.length} ứng viên </span>
                 </div>
               )}
             </div>
@@ -358,9 +354,6 @@ const Candidates = () => {
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Địa điểm
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Thao tác
                     </th>
                   </tr>
                 </thead>
@@ -416,31 +409,7 @@ const Candidates = () => {
                         {formatSalary(candidate.expectedSalary)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {candidate.location || 'Chưa cập nhật'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex justify-end space-x-2">
-                          <button
-                            onClick={() => handleViewCandidate(candidate._id)}
-                            className="text-blue-600 hover:text-blue-900"
-                            title="Xem chi tiết"
-                          >
-                            <FaEye />
-                          </button>
-                          <button
-                            onClick={() => handleDownloadCV(candidate._id, candidate.fullName)}
-                            className="text-green-600 hover:text-green-900"
-                            title="Tải CV"
-                          >
-                            <FaDownload />
-                          </button>
-                          <button
-                            className="text-purple-600 hover:text-purple-900"
-                            title="Mời phỏng vấn"
-                          >
-                            <FaUserPlus />
-                          </button>
-                        </div>
+                        {formatLocation(candidate.location)}
                       </td>
                     </tr>
                   ))}
@@ -464,7 +433,7 @@ const Candidates = () => {
               >
                 Trước
               </button>
-              
+
               {[...Array(totalPages)].map((_, index) => {
                 const page = index + 1;
                 if (page === 1 || page === totalPages || (page >= currentPage - 2 && page <= currentPage + 2)) {
@@ -472,11 +441,10 @@ const Candidates = () => {
                     <button
                       key={page}
                       onClick={() => setCurrentPage(page)}
-                      className={`px-3 py-1 border rounded-md text-sm font-medium ${
-                        currentPage === page
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
-                      }`}
+                      className={`px-3 py-1 border rounded-md text-sm font-medium ${currentPage === page
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+                        }`}
                     >
                       {page}
                     </button>
@@ -486,7 +454,7 @@ const Candidates = () => {
                 }
                 return null;
               })}
-              
+
               <button
                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                 disabled={currentPage === totalPages}
@@ -513,7 +481,7 @@ const Candidates = () => {
                   <FaTimes className="w-6 h-6" />
                 </button>
               </div>
-              
+
               <div className="max-h-96 overflow-y-auto">
                 <div className="space-y-4">
                   <div className="flex items-center space-x-4">
@@ -530,7 +498,7 @@ const Candidates = () => {
                       <p className="text-gray-600">{selectedCandidate.phone}</p>
                     </div>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700">Kinh nghiệm</label>
@@ -538,7 +506,7 @@ const Candidates = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700">Địa điểm</label>
-                      <p className="text-sm text-gray-900">{selectedCandidate.location || 'Chưa cập nhật'}</p>
+                      <p className="text-sm text-gray-900">{formatLocation(selectedCandidate.location)}</p>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700">Mức lương mong muốn</label>
@@ -549,7 +517,7 @@ const Candidates = () => {
                       <p className="text-sm text-gray-900">{selectedCandidate.education || 'Chưa cập nhật'}</p>
                     </div>
                   </div>
-                  
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Kỹ năng</label>
                     <div className="flex flex-wrap gap-2">
@@ -563,14 +531,14 @@ const Candidates = () => {
                       ))}
                     </div>
                   </div>
-                  
+
                   {selectedCandidate.summary && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Giới thiệu bản thân</label>
                       <p className="text-sm text-gray-900 whitespace-pre-wrap">{selectedCandidate.summary}</p>
                     </div>
                   )}
-                  
+
                   {selectedCandidate.workExperience && selectedCandidate.workExperience.length > 0 && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Kinh nghiệm làm việc</label>
@@ -590,24 +558,11 @@ const Candidates = () => {
                   )}
                 </div>
               </div>
-              
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  onClick={() => handleDownloadCV(selectedCandidate._id, selectedCandidate.fullName)}
-                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
-                >
-                  <FaDownload className="w-4 h-4 mr-2 inline" />
-                  Tải CV
-                </button>
-                <button
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  <FaUserPlus className="w-4 h-4 mr-2 inline" />
-                  Mời phỏng vấn
-                </button>
+
+              <div className="flex justify-end mt-6">
                 <button
                   onClick={() => setShowCandidateModal(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+                  className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 transition-colors"
                 >
                   Đóng
                 </button>
