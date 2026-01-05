@@ -114,7 +114,15 @@ const authSlice = createSlice({
       })
       .addCase(getCurrentUser.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.user = action.payload.data.user;
+        const user = action.payload.data.user;
+        const profile = action.payload.data.profile;
+        
+        // Ensure user has an avatar_url if the role-specific profile has one
+        if (user && profile && !user.avatar_url) {
+          user.avatar_url = profile.avatar_url || profile.logo_url;
+        }
+        
+        state.user = user;
         state.isAuthenticated = true;
         state.isInitialized = true;
       })

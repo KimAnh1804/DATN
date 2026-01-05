@@ -2,6 +2,35 @@ const Message = require('../models/Message');
 const { getPaginationParams, buildPaginationResponse, applyPagination } = require('../utils/pagination');
 const { sendNotificationToUser } = require('../utils/socket');
 
+// @desc    Get messages for a specific conversation
+// @route   GET /api/v1/messages/conversation/:userId
+// @access  Private
+exports.getConversationMessages = async (req, res, next) => {
+  try {
+    const { page, limit, skip } = getPaginationParams(req);
+    const otherUserId = req.params.userId;
+    
+    const query = {
+      $or: [
+        { sender_id: req.user.id, receiver_id: otherUserId },
+        { sender_id: otherUserId, receiver_id: req.user.id }
+      ]
+    };
+    
+    const messagesQuery = Message.find(query)
+      .populate('sender_id', 'first_name last_name email avatar_url role')
+      .populate('receiver_id', 'first_name last_name email avatar_url role')
+      .sort('-sent_at');
+    
+    const messages = await applyPagination(messagesQuery, page, limit, skip);
+    const total = await Message.countDocuments(query);
+    
+    res.status(200).json(buildPaginationResponse(messages, total, page, limit));
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Get all messages for user
 // @route   GET /api/v1/messages
 // @access  Private
@@ -115,8 +144,18 @@ exports.sendMessage = async (req, res, next) => {
     const message = await Message.create(req.body);
     
     // Populate the message
-    await message.populate('sender_id', 'first_name last_name email avatar_url role');
-    await message.populate('receiver_id', 'first_name last_name email avatar_url role');
+    await message.populate([
+      {
+        path: 'sender_id',
+        select: 'first_name last_name email avatar_url role',
+        populate: { path: 'recruiter_profile', select: 'company_name logo_url' }
+      },
+      {
+        path: 'receiver_id',
+        select: 'first_name last_name email avatar_url role',
+        populate: { path: 'recruiter_profile', select: 'company_name logo_url' }
+      }
+    ]);
     
     // Send real-time notification via socket
     const senderName = req.user.first_name && req.user.last_name

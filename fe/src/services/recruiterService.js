@@ -10,6 +10,10 @@ class RecruiterService {
     return apiClient.put('/recruiters/profile', data);
   }
 
+  async updateUserProfile(userId, data) {
+    return apiClient.put(`/users/${userId}`, data);
+  }
+
   // Dashboard
   async getDashboardStats() {
     return apiClient.get('/recruiters/dashboard');
@@ -114,6 +118,10 @@ class RecruiterService {
   // Messages (Legacy API - current backend)
   async getMessagesLegacy(params = {}) {
     return apiClient.get('/messages', params);
+  }
+
+  async getConversationMessages(userId, params = {}) {
+    return apiClient.get(`/messages/conversation/${userId}`, params);
   }
 
   async sendMessageLegacy(messageData) {

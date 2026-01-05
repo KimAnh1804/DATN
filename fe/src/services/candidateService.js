@@ -133,6 +133,10 @@ const candidateService = {
   getMessages: async (params = {}) => {
     return await apiClient.get('/messages', params);
   },
+  
+  getConversationMessages: async (userId, params = {}) => {
+    return await apiClient.get(`/messages/conversation/${userId}`, params);
+  },
 
   getInboxMessages: async (params = {}) => {
     return await apiClient.get('/messages/inbox', params);

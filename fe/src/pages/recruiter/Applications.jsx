@@ -1,6 +1,7 @@
 import recruiterService from '@/services/recruiterService';
 import {useEffect, useState} from 'react';
 import {toast} from 'react-toastify';
+import {getAvatarUrl} from '@/utils/helpers';
 
 const RecruiterApplications = () => {
   const [applications, setApplications] = useState([]);
@@ -485,7 +486,7 @@ const RecruiterApplications = () => {
 
                   <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center">
                     {application.avatar ? (
-                      <img src={application.avatar} alt={application.candidateName} className="w-full h-full rounded-full object-cover" />
+                      <img src={getAvatarUrl(application.avatar)} alt={application.candidateName} className="w-full h-full rounded-full object-cover" />
                     ) : (
                       <span className="text-xl text-gray-400">👤</span>
                     )}

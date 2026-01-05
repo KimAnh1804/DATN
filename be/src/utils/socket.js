@@ -5,6 +5,8 @@ const Message = require('../models/Message');
 
 let io;
 
+const connectedUsers = new Set();
+
 // Initialize Socket.IO server
 const initializeSocketIO = (server) => {
   io = new Server(server, {
@@ -40,22 +42,28 @@ const initializeSocketIO = (server) => {
 
   // Handle socket connections
   io.on('connection', (socket) => {
-    console.log(`User ${socket.user.full_name} connected with socket ID: ${socket.id}`);
+    const userId = socket.user.id.toString();
+    console.log(`User ${socket.user.full_name} (${userId}) connected with socket ID: ${socket.id}`);
+    
+    // Add to connected users
+    connectedUsers.add(userId);
     
     // Join user to their personal room
-    socket.join(`user_${socket.user.id}`);
+    socket.join(`user_${userId}`);
     
-    // Broadcast user online status
+    // Send list of online users to the newly connected user
+    socket.emit('online_users', Array.from(connectedUsers));
+    
+    // Broadcast user online status to others
     socket.broadcast.emit('user_status_change', {
-      userId: socket.user.id,
+      userId: userId,
       status: 'online'
     });
     
     // Join conversation rooms
     socket.on('join_conversation', async (conversationId) => {
-      console.log(`User ${socket.user.id} joining conversation: ${conversationId}`);
+      console.log(`User ${userId} joining conversation: ${conversationId}`);
       socket.join(conversationId);
-      console.log(`User ${socket.user.id} joined conversation: ${conversationId}`);
     });
 
     // Handle sending messages
@@ -63,9 +71,8 @@ const initializeSocketIO = (server) => {
       try {
         const { receiverId, subject, content, messageType, relatedJobId, relatedApplicationId } = data;
         
-        // Create message in database
         const messageData = {
-          sender_id: socket.user.id,
+          sender_id: userId,
           receiver_id: receiverId,
           subject: subject || 'New Message',
           content,
@@ -78,20 +85,18 @@ const initializeSocketIO = (server) => {
         await message.populate('sender_id', 'first_name last_name email avatar_url role');
         await message.populate('receiver_id', 'first_name last_name email avatar_url role');
 
-        // Send to conversation room
-        const conversationId = generateConversationId(socket.user.id, receiverId);
+        const conversationId = generateConversationId(userId, receiverId);
         io.to(conversationId).emit('new_message', {
           message,
           conversationId
         });
 
-        // Send notification to receiver's personal room
         const senderName = socket.user.first_name && socket.user.last_name
           ? `${socket.user.first_name} ${socket.user.last_name}`
           : socket.user.email;
         io.to(`user_${receiverId}`).emit('message_notification', {
           messageId: message._id,
-          senderId: socket.user.id,
+          senderId: userId,
           senderName: senderName,
           subject: message.subject,
           content: message.content.substring(0, 100) + '...',
@@ -106,10 +111,7 @@ const initializeSocketIO = (server) => {
 
       } catch (error) {
         console.error('Error sending message:', error);
-        socket.emit('message_error', { 
-          success: false, 
-          error: error.message 
-        });
+        socket.emit('message_error', { success: false, error: error.message });
       }
     });
 
@@ -117,18 +119,16 @@ const initializeSocketIO = (server) => {
     socket.on('mark_as_read', async (data) => {
       try {
         const { messageId } = data;
-        
         const message = await Message.findById(messageId);
-        if (message && message.receiver_id.toString() === socket.user.id && !message.is_read) {
+        if (message && message.receiver_id.toString() === userId && !message.is_read) {
           await Message.findByIdAndUpdate(messageId, {
             is_read: true,
             read_at: new Date()
           });
 
-          // Notify sender about read status
           io.to(`user_${message.sender_id}`).emit('message_read', {
             messageId: messageId,
-            readBy: socket.user.id,
+            readBy: userId,
             readAt: new Date()
           });
         }
@@ -140,10 +140,9 @@ const initializeSocketIO = (server) => {
     // Handle typing indicators
     socket.on('typing_start', (data) => {
       const { receiverId } = data;
-      console.log(`User ${socket.user.id} is typing to ${receiverId}`);
-      const conversationId = generateConversationId(socket.user.id, receiverId);
+      const conversationId = generateConversationId(userId, receiverId);
       socket.to(conversationId).emit('user_typing', {
-        userId: socket.user.id,
+        userId: userId,
         userName: socket.user.full_name,
         isTyping: true
       });
@@ -151,18 +150,18 @@ const initializeSocketIO = (server) => {
 
     socket.on('typing_stop', (data) => {
       const { receiverId } = data;
-      const conversationId = generateConversationId(socket.user.id, receiverId);
+      const conversationId = generateConversationId(userId, receiverId);
       socket.to(conversationId).emit('user_typing', {
-        userId: socket.user.id,
+        userId: userId,
         userName: socket.user.full_name,
         isTyping: false
       });
     });
 
-    // Handle online status
+    // Handle online status manual update
     socket.on('update_status', (status) => {
       socket.broadcast.emit('user_status_change', {
-        userId: socket.user.id,
+        userId: userId,
         status: status
       });
     });
@@ -170,8 +169,9 @@ const initializeSocketIO = (server) => {
     // Handle disconnection
     socket.on('disconnect', () => {
       console.log(`User ${socket.user.full_name} disconnected`);
+      connectedUsers.delete(userId);
       socket.broadcast.emit('user_status_change', {
-        userId: socket.user.id,
+        userId: userId,
         status: 'offline'
       });
     });

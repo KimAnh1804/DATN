@@ -6,6 +6,7 @@ import {useDispatch, useSelector} from 'react-redux';
 import {Link, Outlet, useLocation, useNavigate} from 'react-router';
 import {toast, ToastContainer} from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import {getAvatarUrl} from '@/utils/helpers';
 
 // Navigation configuration for candidate
 const navigationConfig = [
@@ -138,7 +139,16 @@ const Header = ({onToggleSidebar, onMobileMenuToggle, isCollapsed, user, onLogou
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const fileInputRef = useRef(null);
+
+  // Reset image error when user avatar changes
+  useEffect(() => {
+    setImgError(false);
+  }, [user?.avatar_url]);
+
+  // Show initials if no avatar or image error
+  const showInitials = !user?.avatar_url || imgError;
 
   // Fetch notifications
   const fetchNotifications = async () => {
@@ -294,14 +304,6 @@ const Header = ({onToggleSidebar, onMobileMenuToggle, isCollapsed, user, onLogou
     return date.toLocaleDateString('vi-VN');
   };
 
-  // Get full avatar URL
-  const getAvatarUrl = (avatarPath) => {
-    if (!avatarPath) return null;
-    // If already a full URL, return as is
-    if (avatarPath.startsWith('http')) return avatarPath;
-    // Convert relative path to full URL
-    return `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${avatarPath}`;
-  };
 
   return (
     <div className="sticky top-0 z-30 shadow-sm border-b border-gray-200 backdrop-blur-lg bg-white/95">
@@ -423,25 +425,22 @@ const Header = ({onToggleSidebar, onMobileMenuToggle, isCollapsed, user, onLogou
                 <button
                   onClick={handleAvatarClick}
                   disabled={uploadingAvatar}
-                  className="relative w-10 h-10 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200 hover:opacity-80"
+                  className="relative w-10 h-10 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200 hover:opacity-80 overflow-hidden bg-gray-200"
                   title="Thay đổi ảnh đại diện"
                 >
-                  {user?.avatar_url ? (
+                  {!showInitials ? (
                     <img
                       src={getAvatarUrl(user.avatar_url)}
                       alt="Avatar"
-                      className="w-full h-full rounded-full object-cover shadow-md"
-                      onError={(e) => {
-                        // Fallback if image fails to load
-                        e.target.style.display = 'none';
-                      }}
+                      className="w-full h-full rounded-full object-cover shadow-sm"
+                      onError={() => setImgError(true)}
                     />
                   ) : (
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-700 rounded-full flex items-center justify-center text-white font-semibold shadow-md">
+                    <div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold shadow-sm">
                       {user?.full_name?.charAt(0)?.toUpperCase() || user?.first_name?.charAt(0)?.toUpperCase() || 'C'}
                     </div>
                   )}
-                  <div className="absolute inset-0 rounded-full bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-200 flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full bg-black/0 group-hover:bg-black/20 transition-all duration-200 flex items-center justify-center">
                     <Icon paths="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z M15 13a3 3 0 11-6 0 3 3 0 016 0z" className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
                   </div>
                 </button>

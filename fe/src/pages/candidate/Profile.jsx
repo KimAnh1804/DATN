@@ -1,19 +1,22 @@
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import candidateService from '@/services/candidateService';
 import uploadService from '@/services/uploadService';
-import { useEffect, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import {useEffect, useRef, useState} from 'react';
+import {useDispatch, useSelector} from 'react-redux';
+import {toast} from 'react-toastify';
+import {updateUserData} from '@/store/slices/authSlice';
+import {getAvatarUrl} from '@/utils/helpers';
 
 const CandidateProfile = () => {
   const [activeTab, setActiveTab] = useState('personal');
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const { user } = useSelector((state) => state.auth);
-  
+  const {user} = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+
   const [profile, setProfile] = useState(null);
-  
+
   // Modal states
   const [showExperienceModal, setShowExperienceModal] = useState(false);
   const [showEducationModal, setShowEducationModal] = useState(false);
@@ -82,16 +85,16 @@ const CandidateProfile = () => {
     try {
       setUploadingAvatar(true);
       const response = await uploadService.uploadAvatar(file);
-      
+
       if (response.success && response.data) {
         // Backend returns file_url like: /uploads/profile_avatar/filename.jpg
         const avatarUrl = response.data.file_url;
-        
+
         // Update profile with new avatar URL
         await candidateService.updateUserProfile(profile.user_id._id, {
           avatar_url: avatarUrl
         });
-        
+
         // Update local state
         setProfile(prev => ({
           ...prev,
@@ -100,6 +103,9 @@ const CandidateProfile = () => {
             avatar_url: avatarUrl
           }
         }));
+        // Update Redux state
+        dispatch(updateUserData({avatar_url: avatarUrl}));
+
         toast.success('Cập nhật ảnh đại diện thành công!');
       } else {
         throw new Error(response.message || 'Upload ảnh thất bại');
@@ -146,18 +152,18 @@ const CandidateProfile = () => {
       let updatedExperience;
       if (editingExperience._id) {
         // Edit existing
-        updatedExperience = profile.experience.map(exp => 
+        updatedExperience = profile.experience.map(exp =>
           exp._id === editingExperience._id ? editingExperience : exp
         );
       } else {
         // Add new - remove _id to let MongoDB generate it
-        const { _id, ...newExperience } = editingExperience;
+        const {_id, ...newExperience} = editingExperience;
         updatedExperience = [...(profile.experience || []), newExperience];
       }
-      
-      const updatedProfile = { ...profile, experience: updatedExperience };
+
+      const updatedProfile = {...profile, experience: updatedExperience};
       const response = await candidateService.updateCandidateProfile(updatedProfile);
-      
+
       if (response.success) {
         setProfile(response.data);
         setShowExperienceModal(false);
@@ -177,10 +183,10 @@ const CandidateProfile = () => {
       try {
         setSaving(true);
         const updatedExperience = profile.experience.filter(exp => exp._id !== expId);
-        const updatedProfile = { ...profile, experience: updatedExperience };
-        
+        const updatedProfile = {...profile, experience: updatedExperience};
+
         const response = await candidateService.updateCandidateProfile(updatedProfile);
-        
+
         if (response.success) {
           setProfile(response.data);
           toast.success('Đã xóa kinh nghiệm');
@@ -225,18 +231,18 @@ const CandidateProfile = () => {
       let updatedEducation;
       if (editingEducation._id) {
         // Edit existing
-        updatedEducation = profile.education.map(edu => 
+        updatedEducation = profile.education.map(edu =>
           edu._id === editingEducation._id ? editingEducation : edu
         );
       } else {
         // Add new - remove _id to let MongoDB generate it
-        const { _id, ...newEducation } = editingEducation;
+        const {_id, ...newEducation} = editingEducation;
         updatedEducation = [...(profile.education || []), newEducation];
       }
-      
-      const updatedProfile = { ...profile, education: updatedEducation };
+
+      const updatedProfile = {...profile, education: updatedEducation};
       const response = await candidateService.updateCandidateProfile(updatedProfile);
-      
+
       if (response.success) {
         setProfile(response.data);
         setShowEducationModal(false);
@@ -256,10 +262,10 @@ const CandidateProfile = () => {
       try {
         setSaving(true);
         const updatedEducation = profile.education.filter(edu => edu._id !== eduId);
-        const updatedProfile = { ...profile, education: updatedEducation };
-        
+        const updatedProfile = {...profile, education: updatedEducation};
+
         const response = await candidateService.updateCandidateProfile(updatedProfile);
-        
+
         if (response.success) {
           setProfile(response.data);
           toast.success('Đã xóa học vấn');
@@ -300,18 +306,18 @@ const CandidateProfile = () => {
       let updatedSkills;
       if (editingSkill.index !== undefined) {
         // Edit existing
-        updatedSkills = profile.skills_detailed.map((skill, idx) => 
-          idx === editingSkill.index ? { ...editingSkill, index: undefined } : skill
+        updatedSkills = profile.skills_detailed.map((skill, idx) =>
+          idx === editingSkill.index ? {...editingSkill, index: undefined} : skill
         );
       } else {
         // Add new
-        const { index, ...skillData } = editingSkill;
+        const {index, ...skillData} = editingSkill;
         updatedSkills = [...(profile.skills_detailed || []), skillData];
       }
-      
-      const updatedProfile = { ...profile, skills_detailed: updatedSkills };
+
+      const updatedProfile = {...profile, skills_detailed: updatedSkills};
       const response = await candidateService.updateCandidateProfile(updatedProfile);
-      
+
       if (response.success) {
         setProfile(response.data);
         setShowSkillModal(false);
@@ -331,10 +337,10 @@ const CandidateProfile = () => {
       try {
         setSaving(true);
         const updatedSkills = profile.skills_detailed.filter((_, index) => index !== skillId);
-        const updatedProfile = { ...profile, skills_detailed: updatedSkills };
-        
+        const updatedProfile = {...profile, skills_detailed: updatedSkills};
+
         const response = await candidateService.updateCandidateProfile(updatedProfile);
-        
+
         if (response.success) {
           setProfile(response.data);
           toast.success('Đã xóa kỹ năng');
@@ -375,9 +381,8 @@ const CandidateProfile = () => {
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className={`w-6 h-2 rounded ${
-              i <= levelNum ? 'bg-blue-500' : 'bg-gray-200'
-            }`}
+            className={`w-6 h-2 rounded ${i <= levelNum ? 'bg-blue-500' : 'bg-gray-200'
+              }`}
           />
         ))}
       </div>
@@ -385,11 +390,11 @@ const CandidateProfile = () => {
   };
 
   const tabs = [
-    { id: 'personal', label: 'Thông tin cá nhân', icon: '👤' },
-    { id: 'professional', label: 'Thông tin nghề nghiệp', icon: '💼' },
-    { id: 'skills', label: 'Kỹ năng', icon: '⚡' },
-    { id: 'experience', label: 'Kinh nghiệm', icon: '📋' },
-    { id: 'education', label: 'Học vấn', icon: '🎓' }
+    {id: 'personal', label: 'Thông tin cá nhân', icon: '👤'},
+    {id: 'professional', label: 'Thông tin nghề nghiệp', icon: '💼'},
+    {id: 'skills', label: 'Kỹ năng', icon: '⚡'},
+    {id: 'experience', label: 'Kinh nghiệm', icon: '📋'},
+    {id: 'education', label: 'Học vấn', icon: '🎓'}
   ];
 
   if (loading) {
@@ -411,16 +416,15 @@ const CandidateProfile = () => {
         <div className="flex space-x-3">
           <button
             onClick={() => setIsEditing(!isEditing)}
-            className={`px-4 py-2 rounded-lg font-medium ${
-              isEditing 
-                ? 'bg-red-100 text-red-700 hover:bg-red-200' 
-                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-            }`}
+            className={`px-4 py-2 rounded-lg font-medium ${isEditing
+              ? 'bg-red-100 text-red-700 hover:bg-red-200'
+              : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+              }`}
           >
             {isEditing ? 'Hủy chỉnh sửa' : 'Chỉnh sửa hồ sơ'}
           </button>
           {isEditing && (
-            <button 
+            <button
               onClick={handleSaveProfile}
               disabled={saving}
               className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center space-x-2"
@@ -448,7 +452,7 @@ const CandidateProfile = () => {
           <span className="text-2xl font-bold text-blue-600">85%</span>
         </div>
         <div className="w-full bg-blue-200 rounded-full h-3 mb-3">
-          <div className="bg-blue-600 h-3 rounded-full" style={{ width: '85%' }}></div>
+          <div className="bg-blue-600 h-3 rounded-full" style={{width: '85%'}}></div>
         </div>
         <p className="text-sm text-blue-700">
           Hồ sơ của bạn đã hoàn thiện 85%. Thêm chứng chỉ và dự án để đạt 100%.
@@ -463,11 +467,10 @@ const CandidateProfile = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === tab.id
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
+                className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === tab.id
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
               >
                 <span className="mr-2">{tab.icon}</span>
                 {tab.label}
@@ -484,13 +487,10 @@ const CandidateProfile = () => {
                 <div className="relative w-20 h-20">
                   <div className="w-20 h-20 bg-gray-200 rounded-full flex items-center justify-center overflow-hidden">
                     {profile.user_id?.avatar_url ? (
-                      <img 
-                        src={profile.user_id.avatar_url.startsWith('http') 
-                          ? profile.user_id.avatar_url 
-                          : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${profile.user_id.avatar_url}`
-                        } 
-                        alt="Avatar" 
-                        className="w-full h-full rounded-full object-cover" 
+                      <img
+                        src={getAvatarUrl(profile.user_id.avatar_url)}
+                        alt="Avatar"
+                        className="w-full h-full rounded-full object-cover"
                       />
                     ) : (
                       <span className="text-2xl text-gray-400">👤</span>
@@ -514,7 +514,7 @@ const CandidateProfile = () => {
                       accept="image/jpeg,image/png,image/gif,image/webp"
                       onChange={handleAvatarChange}
                     />
-                    <button 
+                    <button
                       onClick={() => avatarInputRef.current?.click()}
                       disabled={uploadingAvatar}
                       className="px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
@@ -641,8 +641,8 @@ const CandidateProfile = () => {
                     </select>
                   ) : (
                     <p className="text-gray-900">
-                      {profile.job_status === 'seeking' ? 'Đang tìm việc' : 
-                       profile.job_status === 'employed' ? 'Đang làm việc' : 'Không tìm việc'}
+                      {profile.job_status === 'seeking' ? 'Đang tìm việc' :
+                        profile.job_status === 'employed' ? 'Đang làm việc' : 'Không tìm việc'}
                     </p>
                   )}
                 </div>
@@ -823,7 +823,7 @@ const CandidateProfile = () => {
           {activeTab === 'skills' && (
             <div className="space-y-6">
               {isEditing && (
-                <button 
+                <button
                   onClick={handleAddSkill}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                 >
@@ -846,7 +846,7 @@ const CandidateProfile = () => {
                         )}
                       </div>
                       {isEditing && (
-                        <button 
+                        <button
                           onClick={() => handleDeleteSkill(index)}
                           className="ml-3 text-red-600 hover:text-red-700"
                           title="Xóa kỹ năng"
@@ -871,7 +871,7 @@ const CandidateProfile = () => {
           {activeTab === 'experience' && (
             <div className="space-y-6">
               {isEditing && (
-                <button 
+                <button
                   onClick={handleAddExperience}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                 >
@@ -894,13 +894,13 @@ const CandidateProfile = () => {
                       </div>
                       {isEditing && (
                         <div className="flex space-x-2">
-                          <button 
+                          <button
                             onClick={() => handleEditExperience(exp._id)}
                             className="text-blue-600 hover:text-blue-700"
                           >
                             Sửa
                           </button>
-                          <button 
+                          <button
                             onClick={() => handleDeleteExperience(exp._id)}
                             className="text-red-600 hover:text-red-700"
                           >
@@ -935,7 +935,7 @@ const CandidateProfile = () => {
           {activeTab === 'education' && (
             <div className="space-y-6">
               {isEditing && (
-                <button 
+                <button
                   onClick={handleAddEducation}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                 >
@@ -967,13 +967,13 @@ const CandidateProfile = () => {
                       </div>
                       {isEditing && (
                         <div className="flex space-x-2 ml-4">
-                          <button 
+                          <button
                             onClick={() => handleEditEducation(edu._id)}
                             className="text-blue-600 hover:text-blue-700"
                           >
                             Sửa
                           </button>
-                          <button 
+                          <button
                             onClick={() => handleDeleteEducation(edu._id)}
                             className="text-red-600 hover:text-red-700"
                           >
@@ -982,8 +982,8 @@ const CandidateProfile = () => {
                         </div>
                       )}
                     </div>
-                </div>
-              ))
+                  </div>
+                ))
               ) : (
                 <div className="text-center py-8 text-gray-500">
                   <p>Chưa có học vấn nào</p>
@@ -1002,7 +1002,7 @@ const CandidateProfile = () => {
               <h3 className="text-xl font-bold text-gray-900 mb-4">
                 {editingExperience._id ? 'Sửa kinh nghiệm' : 'Thêm kinh nghiệm mới'}
               </h3>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1124,7 +1124,7 @@ const CandidateProfile = () => {
               <h3 className="text-xl font-bold text-gray-900 mb-4">
                 {editingEducation._id ? 'Sửa học vấn' : 'Thêm học vấn mới'}
               </h3>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1260,7 +1260,7 @@ const CandidateProfile = () => {
               <h3 className="text-xl font-bold text-gray-900 mb-4">
                 {editingSkill.index !== undefined ? 'Sửa kỹ năng' : 'Thêm kỹ năng mới'}
               </h3>
-              
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">

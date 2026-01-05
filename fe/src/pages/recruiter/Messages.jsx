@@ -1,8 +1,9 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {useSearchParams} from 'react-router';
 import recruiterService from '../../services/recruiterService';
 import socketService from '../../services/socketService';
+import {getAvatarUrl} from '../../utils/helpers';
 
 const RecruiterMessages = () => {
   const {user, token} = useSelector((state) => state.auth);
@@ -21,280 +22,32 @@ const RecruiterMessages = () => {
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
-  // Load conversations on mount
-  useEffect(() => {
-    loadConversations();
-  }, []);
-
-  useEffect(() => {
-    // Connect socket
-    socketService.connect(token);
-
-    // Setup socket event listeners
-    socketService.onNewMessage(handleNewMessage);
-    socketService.onMessageRead(handleMessageRead);
-    socketService.onTyping(handleTyping);
-    socketService.onUserStatusChange(handleUserStatusChange);
-    return () => {
-      // Cleanup
-      if (activeConversation) {
-        socketService.leaveConversation(activeConversation);
-      }
-      socketService.off('new_message', handleNewMessage);
-      socketService.off('message_read', handleMessageRead);
-      socketService.off('user_typing', handleTyping);
-      socketService.off('user_status_change', handleUserStatusChange);
-    };
-  }, [token]);
-
-  // Handle userId from URL params - separate effect to run after conversations load
-  useEffect(() => {
-    const userId = searchParams.get('userId');
-    if (userId && !loading) { // Only run after loading is complete
-      const conversationId = generateConversationId(user._id, userId);
-
-      // Check if conversation exists
-      const exists = conversations.find(c => c.id === conversationId);
-
-      if (!exists) {
-        // Create placeholder conversation
-        createPlaceholderConversation(userId, conversationId);
-      }
-
-      // Set as active
-      setActiveConversation(conversationId);
-    }
-  }, [searchParams, loading]); // Re-run only when URL params or loading state changes
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
-  useEffect(() => {
-    if (activeConversation) {
-      loadConversationMessages(activeConversation);
-      socketService.joinConversation(activeConversation);
-    }
-  }, [activeConversation]);
-
-  useEffect(() => {
-    loadUnreadCount();
-  }, []);
-
-  const loadUnreadCount = async () => {
-    try {
-      const response = await recruiterService.getUnreadCount();
-      if (response.success) {
-        setUnreadCount(response.data.count);
-      }
-    } catch (error) {
-      console.error('Error loading unread count:', error);
-    }
+  const generateConversationId = (userId1, userId2) => {
+    if (!userId1 || !userId2) return null;
+    const ids = [userId1, userId2].sort();
+    return `conversation_${ids[0]}_${ids[1]}`;
   };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
   };
 
-  const createPlaceholderConversation = async (userId, conversationId) => {
-    // Create placeholder conversation
-    const newConversation = {
-      id: conversationId,
-      userId: userId,
-      userName: 'Đang tải...',
-      userAvatar: null,
-      userRole: 'candidate',
-      lastMessage: 'Bắt đầu cuộc trò chuyện mới',
-      lastMessageTime: new Date(),
-      unreadCount: 0,
-      status: 'offline'
-    };
-
-    setConversations(prev => [newConversation, ...prev]);
-    setMessages([]); // Empty messages for new conversation
-
-    // Fetch user info in background to update placeholder
-    try {
-      const response = await recruiterService.getUserInfo(userId);
-      if (response.success) {
-        const userData = response.data;
-        setConversations(prev => prev.map(conv =>
-          conv.id === conversationId
-            ? {
-              ...conv,
-              userName: userData.first_name && userData.last_name
-                ? `${userData.first_name} ${userData.last_name}`
-                : userData.email || 'Người dùng',
-              userAvatar: userData.avatar_url,
-              userRole: userData.role,
-              lastMessage: 'Bắt đầu cuộc trò chuyện'
-            }
-            : conv
-        ));
-      }
-    } catch (error) {
-      console.error('Error fetching user info:', error);
-      // Update with minimal info on error
-      setConversations(prev => prev.map(conv =>
-        conv.id === conversationId
-          ? {...conv, userName: 'Người dùng', lastMessage: ''}
-          : conv
-      ));
-    }
-  };
-
-  const loadConversations = async () => {
-    try {
-      setLoading(true);
-      // Use existing messages API
-      const response = await recruiterService.getMessagesLegacy();
-
-      if (response.success && response.data) {
-        // Group messages by conversation (other user)
-        const conversationsMap = {};
-
-        response.data.forEach((msg) => {
-          const isSender = msg.sender_id?._id === user._id;
-          const otherUser = isSender ? msg.receiver_id : msg.sender_id;
-
-          if (!otherUser) return;
-
-          const conversationId = generateConversationId(user._id, otherUser._id);
-
-          if (!conversationsMap[conversationId]) {
-            const fullName = otherUser.first_name && otherUser.last_name
-              ? `${otherUser.first_name} ${otherUser.last_name}`
-              : otherUser.email || 'Unknown User';
-
-            conversationsMap[conversationId] = {
-              id: conversationId,
-              userId: otherUser._id,
-              userName: fullName,
-              userAvatar: otherUser.avatar_url,
-              userRole: otherUser.role,
-              lastMessage: msg.content,
-              lastMessageTime: msg.sent_at || msg.created_at,
-              unreadCount: 0,
-              status: onlineUsers[otherUser._id] ? 'online' : 'offline'
-            };
-          }
-
-          // Count unread messages
-          if (!isSender && !msg.is_read) {
-            conversationsMap[conversationId].unreadCount++;
-          }
-
-          // Update last message if newer
-          const msgTime = new Date(msg.sent_at || msg.created_at);
-          const lastTime = new Date(conversationsMap[conversationId].lastMessageTime);
-          if (msgTime > lastTime) {
-            conversationsMap[conversationId].lastMessage = msg.content;
-            conversationsMap[conversationId].lastMessageTime = msg.sent_at || msg.created_at;
-          }
-        });
-
-        setConversations(Object.values(conversationsMap).sort((a, b) =>
-          new Date(b.lastMessageTime) - new Date(a.lastMessageTime)
-        ));
-      }
-    } catch (error) {
-      console.error('Error loading conversations:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadConversationMessages = async (conversationId) => {
-    try {
-      const conv = conversations.find(c => c.id === conversationId);
-      if (!conv) return;
-
-      const response = await recruiterService.getMessagesLegacy();
-
-      if (response.success && response.data) {
-        // Filter messages for this conversation
-        const conversationMessages = response.data
-          .filter(msg => {
-            const senderId = msg.sender_id?._id;
-            const receiverId = msg.receiver_id?._id;
-            return (
-              (senderId === user._id && receiverId === conv.userId) ||
-              (senderId === conv.userId && receiverId === user._id)
-            );
-          })
-          .sort((a, b) => new Date(a.sent_at || a.created_at) - new Date(b.sent_at || b.created_at));
-
-        setMessages(conversationMessages);
-
-        // Mark unread messages as read (bulk API call)
-        const unreadMessages = conversationMessages.filter(
-          msg => msg.receiver_id?._id === user._id && !msg.is_read
-        );
-
-        if (unreadMessages.length > 0) {
-          const messageIds = unreadMessages.map(msg => msg._id);
-          await recruiterService.markMessagesAsRead(messageIds);
-
-          // Update local state
-          setMessages(prev => prev.map(msg =>
-            messageIds.includes(msg._id) ? {...msg, is_read: true, read_at: new Date()} : msg
-          ));
-
-          // Update conversation unread count
-          setConversations(prev => prev.map(conv =>
-            conv.id === conversationId ? {...conv, unreadCount: 0} : conv
-          ));
-
-          // Decrease total unread count
-          setUnreadCount(prev => Math.max(0, prev - unreadMessages.length));
-        }
-      }
-    } catch (error) {
-      console.error('Error loading conversation messages:', error);
-    }
-  };
-
-  const generateConversationId = (userId1, userId2) => {
-    if (!userId1 || !userId2) {
-      console.error('Invalid user IDs for conversation:', userId1, userId2);
-      return null;
-    }
-    const ids = [userId1, userId2].sort();
-    return `conversation_${ids[0]}_${ids[1]}`;
-  };
-
-  const handleNewMessage = (message) => {
-    console.log('New message received:', message);
-
-    // Determine other user
+  const handleNewMessage = useCallback((message) => {
     const messageSenderId = message.sender_id?._id || message.sender_id;
     const messageReceiverId = message.receiver_id?._id || message.receiver_id;
     const otherUserId = messageSenderId === user._id ? messageReceiverId : messageSenderId;
     const conversationId = generateConversationId(user._id, otherUserId);
 
-    if (!conversationId) {
-      console.error('Cannot generate conversationId, invalid user IDs');
-      return;
-    }
+    if (!conversationId) return;
 
-    console.log('Active conversation:', activeConversation, 'Message conversation:', conversationId);
-
-    // Update messages if in active conversation
     if (activeConversation === conversationId) {
-      console.log('Adding message to active conversation');
-      // Check if message already exists to avoid duplicates
       setMessages(prev => {
         const messageId = message._id || message.id;
         const exists = prev.some(m => (m._id || m.id) === messageId);
-        if (exists) {
-          console.log('Message already exists, skipping');
-          return prev;
-        }
-        console.log('Adding new message to list');
+        if (exists) return prev;
         return [...prev, message];
       });
 
-      // Mark as read if received and user is viewing
       if (messageReceiverId === user._id) {
         setTimeout(() => {
           socketService.markAsRead(message._id || message.id);
@@ -302,9 +55,8 @@ const RecruiterMessages = () => {
       }
     }
 
-    // Update conversation last message without full reload
     setConversations(prev => {
-      const updated = prev.map(conv =>
+      let updated = prev.map(conv =>
         conv.id === conversationId
           ? {
             ...conv,
@@ -317,454 +69,363 @@ const RecruiterMessages = () => {
           : conv
       );
 
-      // If conversation doesn't exist, it might be a new one
       const exists = updated.some(c => c.id === conversationId);
       if (!exists && otherUserId) {
-        // Will be created when user navigates to it
+        const otherUser = messageSenderId === user._id ? message.receiver_id : message.sender_id;
+        const fullName = otherUser?.first_name
+          ? `${otherUser.first_name} ${otherUser.last_name || ''}`
+          : otherUser?.email || 'Ứng viên mới';
+
+        const newConv = {
+          id: conversationId,
+          userId: otherUserId,
+          userName: fullName,
+          userAvatar: otherUser?.avatar_url,
+          userRole: otherUser?.role,
+          lastMessage: message.content,
+          lastMessageTime: message.sent_at || message.created_at || new Date(),
+          unreadCount: messageReceiverId === user._id && activeConversation !== conversationId ? 1 : 0,
+          status: onlineUsers[otherUserId] ? 'online' : 'offline'
+        };
+        updated = [newConv, ...updated];
       }
 
-      return updated;
+      return updated.sort((a, b) => new Date(b.lastMessageTime) - new Date(a.lastMessageTime));
     });
 
-    // Update total unread count if this is a received message
     if (messageReceiverId === user._id && activeConversation !== conversationId) {
       setUnreadCount(prev => prev + 1);
     }
-  };
+  }, [user._id, activeConversation, onlineUsers]);
 
-  const handleMessageRead = ({messageId, readBy}) => {
-    // Update message read status
+  const handleMessageRead = useCallback(({messageId, readBy}) => {
     setMessages(prev =>
       prev.map(msg =>
-        msg._id === messageId ? {...msg, is_read: true} : msg
+        (msg._id || msg.id) === messageId ? {...msg, is_read: true} : msg
       )
     );
+  }, []);
 
-    // Decrease unread count if we sent this message
-    const message = messages.find(m => m._id === messageId);
-    if (message && message.sender_id?._id === user._id) {
-      setUnreadCount(prev => Math.max(0, prev - 1));
-    }
-  };
+  const handleTyping = useCallback(({userId, isTyping}) => {
+    setTypingUsers(prev => ({...prev, [userId]: isTyping}));
+  }, []);
 
-  const handleTyping = ({userId, isTyping}) => {
-    setTypingUsers(prev => ({
-      ...prev,
-      [userId]: isTyping
-    }));
-  };
-
-  const handleUserStatusChange = ({userId, status}) => {
-    console.log(`User ${userId} status changed to ${status}`);
-
+  const handleUserStatusChange = useCallback(({userId, status}) => {
     if (status === 'online') {
       setOnlineUsers(prev => ({...prev, [userId]: true}));
-      setConversations(prev =>
-        prev.map(conv =>
-          conv.userId === userId ? {...conv, status: 'online'} : conv
-        )
-      );
+      setConversations(prev => prev.map(conv => conv.userId === userId ? {...conv, status: 'online'} : conv));
     } else if (status === 'offline') {
       setOnlineUsers(prev => {
         const newOnlineUsers = {...prev};
         delete newOnlineUsers[userId];
         return newOnlineUsers;
       });
-      setConversations(prev =>
-        prev.map(conv =>
-          conv.userId === userId ? {...conv, status: 'offline'} : conv
-        )
-      );
+      setConversations(prev => prev.map(conv => conv.userId === userId ? {...conv, status: 'offline'} : conv));
     }
+  }, []);
+
+  const handleOnlineUsersList = useCallback((userIds) => {
+    const onlineMap = {};
+    userIds.forEach(id => {
+      if (id !== user._id) onlineMap[id] = true;
+    });
+    setOnlineUsers(onlineMap);
+    setConversations(prev => prev.map(conv => onlineMap[conv.userId] ? {...conv, status: 'online'} : {...conv, status: 'offline'}));
+  }, [user._id]);
+
+  useEffect(() => {
+    if (!token) return;
+    socketService.connect(token);
+    socketService.onNewMessage(handleNewMessage);
+    socketService.onMessageRead(handleMessageRead);
+    socketService.onTyping(handleTyping);
+    socketService.onUserStatusChange(handleUserStatusChange);
+    socketService.socket?.on('online_users', handleOnlineUsersList);
+
+    return () => {
+      socketService.off('new_message', handleNewMessage);
+      socketService.off('message_read', handleMessageRead);
+      socketService.off('user_typing', handleTyping);
+      socketService.off('user_status_change', handleUserStatusChange);
+      socketService.socket?.off('online_users', handleOnlineUsersList);
+    };
+  }, [token, handleNewMessage, handleMessageRead, handleTyping, handleUserStatusChange, handleOnlineUsersList]);
+
+  const loadConversations = async () => {
+    try {
+      setLoading(true);
+      const response = await recruiterService.getMessagesLegacy();
+      if (response.success && response.data) {
+        const conversationsMap = {};
+        response.data.forEach((msg) => {
+          const isSender = msg.sender_id?._id === user._id;
+          const otherUser = isSender ? msg.receiver_id : msg.sender_id;
+          if (!otherUser) return;
+          const conversationId = generateConversationId(user._id, otherUser._id);
+          if (!conversationsMap[conversationId]) {
+            const fullName = otherUser.first_name && otherUser.last_name
+              ? `${otherUser.first_name} ${otherUser.last_name}`
+              : otherUser.email || 'Ứng viên';
+            conversationsMap[conversationId] = {
+              id: conversationId,
+              userId: otherUser._id,
+              userName: fullName,
+              userAvatar: otherUser.avatar_url,
+              userRole: otherUser.role,
+              lastMessage: msg.content,
+              lastMessageTime: msg.sent_at || msg.created_at,
+              unreadCount: 0,
+              status: onlineUsers[otherUser._id] ? 'online' : 'offline'
+            };
+          }
+          if (!isSender && !msg.is_read) conversationsMap[conversationId].unreadCount++;
+          const msgTime = new Date(msg.sent_at || msg.created_at);
+          const lastTime = new Date(conversationsMap[conversationId].lastMessageTime);
+          if (msgTime > lastTime) {
+            conversationsMap[conversationId].lastMessage = msg.content;
+            conversationsMap[conversationId].lastMessageTime = msg.sent_at || msg.created_at;
+          }
+        });
+        setConversations(Object.values(conversationsMap).sort((a, b) => new Date(b.lastMessageTime) - new Date(a.lastMessageTime)));
+      }
+    } catch (error) {console.error(error);} finally {setLoading(false);}
+  };
+
+  const loadConversationMessages = async (conversationId) => {
+    try {
+      const conv = conversations.find(c => c.id === conversationId);
+      if (!conv) return;
+      const response = await recruiterService.getConversationMessages(conv.userId, {limit: 50});
+      if (response.success && response.data) {
+        const conversationMessages = [...response.data].reverse();
+        setMessages(conversationMessages);
+        const unreadMessages = conversationMessages.filter(msg => msg.receiver_id?._id === user._id && !msg.is_read);
+        if (unreadMessages.length > 0) {
+          const messageIds = unreadMessages.map(msg => msg._id);
+          await recruiterService.markMessagesAsRead(messageIds);
+          setConversations(prev => prev.map(conv => conv.id === conversationId ? {...conv, unreadCount: 0} : conv));
+          setUnreadCount(prev => Math.max(0, prev - unreadMessages.length));
+        }
+      }
+    } catch (error) {console.error(error);}
+  };
+
+  const loadUnreadCount = async () => {
+    try {
+      const response = await recruiterService.getUnreadCount();
+      if (response.success) setUnreadCount(response.data.count);
+    } catch (error) {console.error(error);}
+  };
+
+  useEffect(() => {
+    loadConversations();
+    loadUnreadCount();
+  }, [onlineUsers]); // Re-run when status changes
+
+  useEffect(() => {
+    const userId = searchParams.get('userId');
+    if (userId && !loading) {
+      const conversationId = generateConversationId(user._id, userId);
+      const exists = conversations.find(c => c.id === conversationId);
+      if (!exists) createPlaceholderConversation(userId, conversationId);
+      setActiveConversation(conversationId);
+    }
+  }, [searchParams, loading]);
+
+  useEffect(() => {scrollToBottom();}, [messages]);
+
+  useEffect(() => {
+    if (activeConversation) {
+      loadConversationMessages(activeConversation);
+      socketService.joinConversation(activeConversation);
+    }
+  }, [activeConversation]);
+
+  const createPlaceholderConversation = async (userId, conversationId) => {
+    const newConversation = {
+      id: conversationId,
+      userId: userId,
+      userName: 'Đang tải...',
+      userAvatar: null,
+      userRole: 'candidate',
+      lastMessage: 'Bắt đầu cuộc trò chuyện mới',
+      lastMessageTime: new Date(),
+      unreadCount: 0,
+      status: onlineUsers[userId] ? 'online' : 'offline'
+    };
+    setConversations(prev => [newConversation, ...prev]);
+    try {
+      const response = await recruiterService.getUserInfo(userId);
+      if (response.success) {
+        const userData = response.data;
+        setConversations(prev => prev.map(conv => conv.id === conversationId ? {...conv, userName: `${userData.first_name} ${userData.last_name || ''}`, userAvatar: userData.avatar_url, userRole: userData.role} : conv));
+      }
+    } catch (error) {setConversations(prev => prev.map(conv => conv.id === conversationId ? {...conv, userName: 'Ứng viên'} : conv));}
   };
 
   const sendMessage = async () => {
     if (!newMessage.trim() || !activeConversation || sending) return;
-
     const conv = conversations.find(c => c.id === activeConversation);
     if (!conv) return;
-
     try {
       setSending(true);
-
-      const messageData = {
-        receiver_id: conv.userId,
-        subject: `Message from ${user.first_name || user.email}`,
-        content: newMessage.trim(),
-        message_type: 'general'
-      };
-
-      // Send via API
-      const response = await recruiterService.sendMessageLegacy(messageData);
-
+      const response = await recruiterService.sendMessageLegacy({receiver_id: conv.userId, subject: `Message from ${user.first_name}`, content: newMessage.trim(), message_type: 'general'});
       if (response.success) {
-        // Add message to UI immediately
-        const newMsg = {
-          ...response.data,
-          sender_id: {
-            _id: user._id,
-            first_name: user.first_name,
-            last_name: user.last_name,
-            email: user.email,
-            avatar_url: user.avatar_url
-          },
-          receiver_id: {
-            _id: conv.userId
-          }
-        };
-        setMessages(prev => [...prev, newMsg]);
-
-        // Update conversation last message
-        setConversations(prev => prev.map(c =>
-          c.id === activeConversation
-            ? {...c, lastMessage: newMessage.trim(), lastMessageTime: new Date()}
-            : c
-        ));
-
+        setConversations(prev => prev.map(c => c.id === activeConversation ? {...c, lastMessage: newMessage.trim(), lastMessageTime: new Date()} : c));
         setNewMessage('');
         socketService.stopTyping(conv.userId);
-
-        // Socket will receive the message via 'new_message' event from backend
-        // No need to send via socket separately to avoid duplicates
-      } else {
-        throw new Error(response.message || 'Failed to send message');
       }
-    } catch (error) {
-      console.error('Error sending message:', error);
-      alert('Không thể gửi tin nhắn. Vui lòng thử lại.');
-    } finally {
-      setSending(false);
-    }
+    } catch (error) {alert('Không thể gửi tin nhắn.');} finally {setSending(false);}
   };
 
   const handleInputChange = (e) => {
     setNewMessage(e.target.value);
-
     if (!activeConversation) return;
-
     const conv = conversations.find(c => c.id === activeConversation);
     if (!conv) return;
-
-    // Send typing indicator
     socketService.startTyping(conv.userId);
-
-    // Clear existing timeout
-    if (typingTimeoutRef.current) {
-      clearTimeout(typingTimeoutRef.current);
-    }
-
-    // Stop typing after 2 seconds of no input
-    typingTimeoutRef.current = setTimeout(() => {
-      socketService.stopTyping(conv.userId);
-    }, 2000);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => socketService.stopTyping(conv.userId), 2000);
   };
 
-  const markConversationAsRead = (conversationId) => {
-    setConversations(prev =>
-      prev.map(conv =>
-        conv.id === conversationId ? {...conv, unreadCount: 0} : conv
-      )
-    );
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'online': return 'bg-green-400';
-      case 'away': return 'bg-yellow-400';
-      case 'offline': return 'bg-gray-400';
-      default: return 'bg-gray-400';
-    }
-  };
-
-  const formatTime = (timestamp) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diff = now - date;
-    const hours = diff / (1000 * 60 * 60);
-
-    if (hours < 1) {
-      return `${Math.floor(diff / (1000 * 60))} phút trước`;
-    } else if (hours < 24) {
-      return `${Math.floor(hours)} giờ trước`;
-    } else {
-      return date.toLocaleDateString('vi-VN');
-    }
-  };
-
-  const formatMessageTime = (timestamp) => {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
-  };
-
-  const filteredConversations = conversations.filter(conv => {
-    const matchesSearch = conv.userName.toLowerCase().includes(searchQuery.toLowerCase());
-
-    if (filter === 'unread') {
-      return matchesSearch && conv.unreadCount > 0;
-    }
-
-    return matchesSearch;
-  });
-
+  const filteredConversations = conversations.filter(conv => conv.userName.toLowerCase().includes(searchQuery.toLowerCase()) && (filter === 'all' || (filter === 'unread' && conv.unreadCount > 0)));
   const activeConv = conversations.find(conv => conv.id === activeConversation);
   const isTyping = activeConv && typingUsers[activeConv.userId];
+  const quickReplies = ['Cảm ơn bạn!', 'Chúng tôi sẽ phản hồi sớm.', 'Gửi CV cho chúng tôi nhé.', 'Mời bạn phỏng vấn.'];
 
-  const quickReplies = [
-    'Cảm ơn bạn đã quan tâm!',
-    'Chúng tôi sẽ xem xét và phản hồi trong thời gian sớm nhất.',
-    'Bạn có thể cung cấp thêm thông tin về kinh nghiệm không?',
-    'Chúng tôi muốn mời bạn tham gia phỏng vấn.',
-    'Bạn có thể bắt đầu làm việc khi nào?'
-  ];
+  const formatTime = (t) => {
+    const d = new Date(t);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    return d.toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit'});
+  };
+  const formatMessageTime = (t) => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Đang tải tin nhắn...</p>
-        </div>
+  if (loading && conversations.length === 0) return (
+    <div className="flex items-center justify-center h-screen bg-slate-50">
+      <div className="flex flex-col items-center">
+        <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin"></div>
+        <p className="mt-4 text-slate-600 font-medium animate-pulse">Đang tải tin nhắn...</p>
       </div>
-    );
-  }
+    </div>
+  );
 
   return (
-    <div className="flex h-screen bg-gray-100">
-      {/* Conversations Sidebar */}
-      <div className="w-1/3 bg-white border-r border-gray-200 flex flex-col">
-        {/* Header */}
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex justify-between items-center mb-4">
-            <h1 className="text-xl font-bold text-gray-900">Tin nhắn</h1>
-            <div className="flex items-center space-x-2">
-              {unreadCount > 0 && (
-                <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1">
-                  {unreadCount}
-                </span>
-              )}
+    <div className="flex h-screen bg-[#F0F2F5] overflow-hidden">
+      {/* SIDEBAR */}
+      <div className="w-full max-w-[360px] md:max-w-[400px] bg-white border-r border-slate-200 flex flex-col z-20 shadow-xl">
+        <div className="p-5 border-b border-slate-100">
+          <div className="flex items-center justify-between mb-6">
+            <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-green-700 to-teal-600">Nhắn tin</h1>
+            <div className="h-10 w-10 rounded-full bg-green-50 flex items-center justify-center text-green-600 relative">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+              {unreadCount > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 py-0.5 px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">{unreadCount}</span>}
             </div>
           </div>
-
-          {/* Search */}
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Tìm kiếm cuộc trò chuyện..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500"
-            />
-            <svg className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+          <div className="relative mb-4">
+            <input type="text" placeholder="Tìm kiếm ứng viên..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-10 pr-4 py-3 bg-slate-100 border-none rounded-2xl text-sm focus:ring-2 focus:ring-green-500/20 shadow-inner" />
+            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
           </div>
-
-          {/* Filters */}
-          <div className="flex space-x-2 mt-3">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1 rounded-full text-sm ${filter === 'all'
-                ? 'bg-green-100 text-green-800'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-            >
-              Tất cả
-            </button>
-            <button
-              onClick={() => setFilter('unread')}
-              className={`px-3 py-1 rounded-full text-sm ${filter === 'unread'
-                ? 'bg-green-100 text-green-800'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-            >
-              Chưa đọc
-            </button>
+          <div className="flex gap-2">
+            <button onClick={() => setFilter('all')} className={`px-4 py-2 rounded-xl text-xs font-semibold ${filter === 'all' ? 'bg-green-600 text-white shadow-md shadow-green-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Tất cả</button>
+            <button onClick={() => setFilter('unread')} className={`px-4 py-2 rounded-xl text-xs font-semibold ${filter === 'unread' ? 'bg-green-600 text-white shadow-md shadow-green-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Chưa đọc</button>
           </div>
         </div>
-
-        {/* Conversations List */}
-        <div className="flex-1 overflow-y-auto">
-          {filteredConversations.map((conversation) => (
-            <div
-              key={conversation.id}
-              onClick={() => {
-                setActiveConversation(conversation.id);
-                markConversationAsRead(conversation.id);
-              }}
-              className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-50 ${activeConversation === conversation.id ? 'bg-green-50 border-l-4 border-l-green-500' : ''
-                }`}
-            >
-              <div className="flex items-start space-x-3">
-                <div className="relative">
-                  <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center">
-                    {conversation.userAvatar ? (
-                      <img src={conversation.userAvatar} alt={conversation.userName} className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      <span className="text-xl text-gray-400">👤</span>
-                    )}
-                  </div>
-                  <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${getStatusColor(conversation.status)}`}></div>
+        <div className="flex-1 overflow-y-auto py-2 px-3 custom-scrollbar">
+          {filteredConversations.map(conv => (
+            <div key={conv.id} onClick={() => setActiveConversation(conv.id)} className={`flex items-center gap-4 p-4 mb-2 rounded-2xl cursor-pointer transition-all duration-200 group relative ${activeConversation === conv.id ? 'bg-green-50 border-l-4 border-green-600' : 'hover:bg-slate-50 border-l-4 border-transparent'}`}>
+              <div className="relative flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-green-100 to-emerald-100 flex items-center justify-center overflow-hidden border border-white shadow-sm">
+                  {conv.userAvatar ? <img src={getAvatarUrl(conv.userAvatar)} className="w-full h-full object-cover" /> : <span className="text-xl font-bold text-green-400">{conv.userName.charAt(0)}</span>}
                 </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex justify-between items-center mb-1">
-                    <h3 className="text-sm font-medium text-gray-900 truncate">{conversation.userName}</h3>
-                    <span className="text-xs text-gray-500">{formatTime(conversation.lastMessageTime)}</span>
-                  </div>
-                  <p className="text-sm text-gray-600 truncate">{conversation.lastMessage}</p>
-
-                  <div className="flex justify-between items-center mt-2">
-                    <div className="flex items-center space-x-1">
-                      <span className="text-xs text-gray-500">{conversation.userRole === 'candidate' ? 'Ứng viên' : 'Nhà tuyển dụng'}</span>
-                    </div>
-                    {conversation.unreadCount > 0 && (
-                      <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1">
-                        {conversation.unreadCount}
-                      </span>
-                    )}
-                  </div>
+                {conv.status === 'online' && <span className="absolute bottom-1 right-1 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></span>}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex justify-between mb-1">
+                  <h3 className={`text-sm font-bold truncate ${activeConversation === conv.id ? 'text-green-800' : 'text-slate-900'}`}>{conv.userName}</h3>
+                  <span className="text-[10px] text-slate-400 font-medium">{formatTime(conv.lastMessageTime)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <p className={`text-xs truncate max-w-[180px] ${conv.unreadCount > 0 ? 'text-slate-900 font-bold' : 'text-slate-500 font-medium'}`}>{conv.lastMessage}</p>
+                  {conv.unreadCount > 0 && <span className="flex items-center justify-center min-w-[18px] h-[18px] bg-red-500 text-white text-[9px] font-black rounded-full">{conv.unreadCount}</span>}
                 </div>
               </div>
             </div>
           ))}
-
-          {filteredConversations.length === 0 && (
-            <div className="text-center py-8">
-              <svg className="w-12 h-12 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-              <p className="text-gray-500 text-sm">Không tìm thấy cuộc trò chuyện nào</p>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Chat Area */}
-      <div className="flex-1 flex flex-col">
+      {/* CHAT AREA */}
+      <div className="flex-1 flex flex-col relative bg-white z-10 transition-all">
         {activeConv ? (
           <>
-            {/* Chat Header */}
-            <div className="bg-white border-b border-gray-200 p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="relative">
-                    <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
-                      {activeConv.userAvatar ? (
-                        <img src={activeConv.userAvatar} alt={activeConv.userName} className="w-full h-full rounded-full object-cover" />
-                      ) : (
-                        <span className="text-lg text-gray-400">👤</span>
-                      )}
-                    </div>
-                    <div className={`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white ${getStatusColor(activeConv.status)}`}></div>
+            <header className="p-4 border-b border-slate-100 flex items-center justify-between bg-white/95 backdrop-blur-md shadow-sm z-30">
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white border-4 border-green-50 shadow-md">
+                    {activeConv.userAvatar ? <img src={getAvatarUrl(activeConv.userAvatar)} className="w-full h-full object-cover rounded-xl" /> : <span className="text-xl font-bold">{activeConv.userName.charAt(0)}</span>}
                   </div>
-                  <div>
-                    <h2 className="text-lg font-medium text-gray-900">{activeConv.userName}</h2>
-                    <p className="text-sm text-gray-500">
-                      {activeConv.status === 'online' ? 'Đang hoạt động' : 'Không hoạt động'}
-                    </p>
+                  {activeConv.status === 'online' && <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></span>}
+                </div>
+                <div>
+                  <h2 className="text-lg font-black text-slate-900">{activeConv.userName}</h2>
+                  <div className="flex items-center gap-1.5 pt-0.5">
+                    {onlineUsers[activeConv.userId] ? <span className="text-[11px] font-bold text-green-500 animate-pulse flex items-center"><span className="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5"></span>Đang trực tuyến</span> : <span className="text-[11px] font-semibold text-slate-400">Đang ngoại tuyến</span>}
                   </div>
                 </div>
               </div>
-            </div>
+            </header>
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {messages.map((message) => {
-                const isSentByMe = message.sender_id._id === user._id;
-                return (
-                  <div
-                    key={message._id}
-                    className={`flex ${isSentByMe ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${isSentByMe
-                      ? 'bg-green-600 text-white'
-                      : 'bg-gray-200 text-gray-900'
-                      }`}>
-                      <p className="text-sm">{message.content}</p>
-                      <div className={`flex items-center justify-between mt-1 ${isSentByMe ? 'text-green-100' : 'text-gray-500'
-                        }`}>
-                        <span className="text-xs">{formatMessageTime(message.created_at)}</span>
-                        {isSentByMe && (
-                          <div className="ml-2">
-                            {message.is_read ? (
-                              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </div>
-                        )}
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F8FAFC] custom-scrollbar-chat relative">
+              <div className="flex flex-col gap-4">
+                {messages.map((msg, idx) => {
+                  const isSentByMe = msg.sender_id._id === user._id;
+                  return (
+                    <div key={msg._id || idx} className={`flex items-end gap-3 ${isSentByMe ? 'flex-row-reverse' : 'flex-row'} animate-slide-up`}>
+                      <div className={`flex flex-col ${isSentByMe ? 'items-end' : 'items-start'} max-w-[70%]`}>
+                        <div className={`p-4 rounded-3xl text-sm leading-[1.6] shadow-sm relative ${isSentByMe ? 'bg-gradient-to-br from-green-600 to-emerald-700 text-white rounded-br-none' : 'bg-white text-slate-800 rounded-bl-none border border-slate-100'}`}>
+                          {msg.content}
+                        </div>
+                        <div className="flex items-center gap-2 mt-1.5 px-1">
+                          <span className="text-[10px] font-bold text-slate-400">{formatMessageTime(msg.created_at)}</span>
+                          {isSentByMe && <div className={msg.is_read ? 'text-green-500' : 'text-slate-300'}><svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" /></svg></div>}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-              {isTyping && (
-                <div className="flex justify-start">
-                  <div className="bg-gray-200 px-4 py-2 rounded-lg">
-                    <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                      <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                    </div>
-                  </div>
-                </div>
-              )}
+                  );
+                })}
+              </div>
+              {isTyping && <div className="text-xs text-slate-400 font-bold italic animate-pulse">Ứng viên đang nhập...</div>}
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Quick Replies */}
-            <div className="bg-gray-50 px-4 py-2">
-              <div className="flex space-x-2 overflow-x-auto">
-                {quickReplies.map((reply, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setNewMessage(reply)}
-                    className="flex-shrink-0 px-3 py-1 bg-white border border-gray-300 rounded-full text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    {reply}
-                  </button>
+            <footer className="p-5 bg-white border-t border-slate-100 z-30">
+              <div className="flex gap-2 mb-3 overflow-x-auto pb-2 custom-scrollbar">
+                {quickReplies.map(reply => (
+                  <button key={reply} onClick={() => setNewMessage(reply)} className="text-[11px] font-bold border border-slate-100 px-4 py-2 rounded-2xl bg-slate-50 text-slate-600 whitespace-nowrap hover:bg-green-50 hover:text-green-600 transition-all">{reply}</button>
                 ))}
               </div>
-            </div>
-
-            {/* Message Input */}
-            <div className="bg-white border-t border-gray-200 p-4">
-              <div className="flex items-center space-x-2">
-                <input
-                  type="text"
-                  value={newMessage}
-                  onChange={handleInputChange}
-                  onKeyPress={(e) => e.key === 'Enter' && !sending && sendMessage()}
-                  placeholder="Nhập tin nhắn..."
-                  disabled={sending}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 disabled:bg-gray-100"
-                />
-                <button
-                  onClick={sendMessage}
-                  disabled={!newMessage.trim() || sending}
-                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:ring-2 focus:ring-green-500 disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  {sending ? 'Đang gửi...' : 'Gửi'}
+              <div className="bg-slate-100 border border-slate-100 rounded-[2rem] p-2 flex items-center gap-2 shadow-inner">
+                <input type="text" value={newMessage} onChange={handleInputChange} onKeyPress={(e) => e.key === 'Enter' && sendMessage()} placeholder="Viết phản hồi cho ứng viên..." className="flex-1 bg-transparent border-none py-3 text-sm focus:ring-0 placeholder:text-slate-400 font-medium" />
+                <button onClick={sendMessage} disabled={!newMessage.trim() || sending} className={`p-3.5 rounded-full shadow-lg transition-all ${newMessage.trim() && !sending ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white' : 'bg-slate-200 text-slate-400'}`}>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
                 </button>
               </div>
-            </div>
+            </footer>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center">
-              <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Chọn một cuộc trò chuyện</h3>
-              <p className="text-gray-500">Chọn một cuộc trò chuyện từ danh sách bên trái để bắt đầu nhắn tin.</p>
-            </div>
-          </div>
+          <div className="flex-1 flex flex-col items-center justify-center p-12 bg-gradient-to-b from-slate-50 to-white italic font-bold text-slate-400">Chọn một ứng viên để bắt đầu</div>
         )}
       </div>
+
+      <style>{`
+        @keyframes slide-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-slide-up { animation: slide-up 0.3s ease-out forwards; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 10px; }
+        .custom-scrollbar-chat::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar-chat::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 10px; }
+      `}</style>
     </div>
   );
 };

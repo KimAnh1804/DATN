@@ -1,24 +1,28 @@
-import { useEffect, useState } from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {useDispatch, useSelector} from 'react-redux';
 import {
-    FaBuilding,
-    FaCamera,
-    FaEdit,
-    FaEnvelope,
-    FaFacebook,
-    FaGlobe,
-    FaLinkedin,
-    FaMapMarkerAlt,
-    FaPhone,
-    FaPlus,
-    FaSave,
-    FaTimes,
-    FaTrash,
-    FaTwitter,
-    FaUser
+  FaBuilding,
+  FaCamera,
+  FaEdit,
+  FaEnvelope,
+  FaFacebook,
+  FaGlobe,
+  FaLinkedin,
+  FaMapMarkerAlt,
+  FaPhone,
+  FaPlus,
+  FaSave,
+  FaTimes,
+  FaTrash,
+  FaTwitter,
+  FaUser
 } from 'react-icons/fa';
-import { toast } from 'react-toastify';
+import {toast} from 'react-toastify';
 import recruiterService from '../../services/recruiterService';
-import { formatDate } from '../../utils/formatters';
+import uploadService from '../../services/uploadService';
+import {formatDate} from '../../utils/formatters';
+import {getAvatarUrl} from '../../utils/helpers';
+import {updateUserData} from '../../store/slices/authSlice';
 
 const RecruiterProfile = () => {
   const [activeTab, setActiveTab] = useState('company');
@@ -26,6 +30,72 @@ const RecruiterProfile = () => {
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState(null);
   const [editMode, setEditMode] = useState(false);
+  const dispatch = useDispatch();
+  const logoInputRef = useRef(null);
+  const coverInputRef = useRef(null);
+  const avatarInputRef = useRef(null);
+  const {user} = useSelector((state) => state.auth);
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+      const response = await uploadService.uploadCompanyLogo(file);
+      if (response.success && response.data) {
+        setCompanyInfo(prev => ({
+          ...prev,
+          logo_url: response.data.file_url
+        }));
+        // Update Redux state immediately for header preview
+        dispatch(updateUserData({avatar_url: response.data.file_url}));
+        toast.success('Tải ảnh lên thành công');
+      }
+    } catch (error) {
+      console.error('Logo upload error:', error);
+      toast.error('Không thể tải ảnh lên');
+    }
+  };
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+      const response = await uploadService.uploadAvatar(file);
+      if (response.success && response.data) {
+        setPersonalInfo(prev => ({
+          ...prev,
+          avatar_url: response.data.file_url
+        }));
+        // Update Redux state immediately for header preview
+        dispatch(updateUserData({avatar_url: response.data.file_url}));
+        toast.success('Tải ảnh đại diện thành công');
+      }
+    } catch (error) {
+      console.error('Avatar upload error:', error);
+      toast.error('Không thể tải ảnh đại diện lên');
+    }
+  };
+
+  const handleCoverUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    try {
+      const response = await uploadService.uploadCoverImage(file);
+      if (response.success && response.data) {
+        setCompanyInfo(prev => ({
+          ...prev,
+          cover_image_url: response.data.file_url
+        }));
+        toast.success('Tải ảnh bìa thành công');
+      }
+    } catch (error) {
+      console.error('Cover upload error:', error);
+      toast.error('Không thể tải ảnh bìa lên');
+    }
+  };
 
   // Helper function to validate URLs
   const isValidUrl = (url) => {
@@ -134,9 +204,9 @@ const RecruiterProfile = () => {
       setLoading(true);
       const response = await recruiterService.getProfile();
       const profileData = response.data;
-      
+
       setProfile(profileData);
-      
+
       // Set company info
       setCompanyInfo({
         company_name: profileData.company_name || '',
@@ -185,7 +255,7 @@ const RecruiterProfile = () => {
   const handleSaveProfile = async () => {
     try {
       setSaving(true);
-      
+
       // Validate data before sending
       const validation = validateAndCleanData();
       if (!validation.isValid) {
@@ -225,10 +295,29 @@ const RecruiterProfile = () => {
           cleanedProfileData[key] = null;
         }
       });
-      
+
       console.log('Sending profile data:', cleanedProfileData); // Debug log
-      
+
       await recruiterService.updateProfile(cleanedProfileData);
+
+      // Update User model to ensure avatar and name persist on refresh
+      if (profile?.user_id?._id) {
+        const nameParts = cleanedProfileData.contact_person_name?.trim().split(' ') || [];
+        const userUpdateData = {
+          avatar_url: cleanedProfileData.avatar_url || cleanedProfileData.logo_url,
+          first_name: nameParts[0] || user?.first_name || '',
+          last_name: nameParts.length > 1 ? nameParts.slice(1).join(' ') : (user?.last_name || '')
+        };
+        await recruiterService.updateUserProfile(profile.user_id._id, userUpdateData);
+      }
+
+      // Update Redux state to reflect changes in header
+      dispatch(updateUserData({
+        full_name: cleanedProfileData.contact_person_name,
+        // Use personal avatar if available, otherwise fallback to company logo
+        avatar_url: cleanedProfileData.avatar_url || cleanedProfileData.logo_url
+      }));
+
       toast.success('Cập nhật hồ sơ thành công!');
       setEditMode(false);
       await loadProfile(); // Reload to get updated data
@@ -295,15 +384,15 @@ const RecruiterProfile = () => {
   const addLocation = () => {
     setCompanyInfo(prev => ({
       ...prev,
-      company_locations: [...prev.company_locations, { city: '', address: '', is_headquarters: false }]
+      company_locations: [...prev.company_locations, {city: '', address: '', is_headquarters: false}]
     }));
   };
 
   const updateLocation = (index, field, value) => {
     setCompanyInfo(prev => ({
       ...prev,
-      company_locations: prev.company_locations.map((location, i) => 
-        i === index ? { ...location, [field]: value } : location
+      company_locations: prev.company_locations.map((location, i) =>
+        i === index ? {...location, [field]: value} : location
       )
     }));
   };
@@ -368,9 +457,9 @@ const RecruiterProfile = () => {
   };
 
   const tabs = [
-    { id: 'company', label: 'Thông tin công ty', icon: FaBuilding },
-    { id: 'locations', label: 'Chi nhánh', icon: FaMapMarkerAlt },
-    { id: 'personal', label: 'Thông tin cá nhân', icon: FaUser }
+    {id: 'company', label: 'Thông tin công ty', icon: FaBuilding},
+    {id: 'locations', label: 'Chi nhánh', icon: FaMapMarkerAlt},
+    {id: 'personal', label: 'Thông tin cá nhân', icon: FaUser}
   ];
 
   if (loading) {
@@ -389,16 +478,28 @@ const RecruiterProfile = () => {
           {/* Cover Image */}
           <div className="h-48 bg-gradient-to-r from-green-500 to-blue-600 relative">
             {companyInfo.cover_image_url && (
-              <img 
-                src={companyInfo.cover_image_url} 
-                alt="Cover" 
+              <img
+                src={getAvatarUrl(companyInfo.cover_image_url)}
+                alt="Cover"
                 className="w-full h-full object-cover"
               />
             )}
             {editMode && (
-              <button className="absolute top-4 right-4 bg-white bg-opacity-80 rounded-full p-2 hover:bg-opacity-100 transition-all">
-                <FaCamera className="w-4 h-4 text-gray-600" />
-              </button>
+              <>
+                <input
+                  type="file"
+                  ref={coverInputRef}
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleCoverUpload}
+                />
+                <button
+                  onClick={() => coverInputRef.current.click()}
+                  className="absolute top-4 right-4 bg-white bg-opacity-80 rounded-full p-2 hover:bg-opacity-100 transition-all shadow-md active:scale-95"
+                >
+                  <FaCamera className="w-4 h-4 text-gray-600" />
+                </button>
+              </>
             )}
           </div>
 
@@ -406,11 +507,11 @@ const RecruiterProfile = () => {
           <div className="px-6 py-4">
             <div className="flex items-center space-x-4">
               <div className="relative -mt-16">
-                <div className="w-24 h-24 bg-white rounded-full p-1 shadow-lg">
+                <div className="relative w-24 h-24 bg-white rounded-full p-1 shadow-lg">
                   {companyInfo.logo_url ? (
-                    <img 
-                      src={companyInfo.logo_url} 
-                      alt="Logo" 
+                    <img
+                      src={getAvatarUrl(companyInfo.logo_url)}
+                      alt="Logo"
                       className="w-full h-full object-cover rounded-full"
                     />
                   ) : (
@@ -419,13 +520,25 @@ const RecruiterProfile = () => {
                     </div>
                   )}
                   {editMode && (
-                    <button className="absolute bottom-0 right-0 bg-green-600 rounded-full p-1.5 text-white hover:bg-green-700 transition-colors">
-                      <FaCamera className="w-3 h-3" />
-                    </button>
+                    <>
+                      <input
+                        type="file"
+                        ref={logoInputRef}
+                        className="hidden"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
+                      />
+                      <button
+                        onClick={() => logoInputRef.current.click()}
+                        className="absolute bottom-0 right-0 bg-green-600 rounded-full p-1.5 text-white hover:bg-green-700 transition-colors shadow-md active:scale-95 z-10"
+                      >
+                        <FaCamera className="w-3 h-3" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
-              
+
               <div className="flex-1">
                 <h1 className="text-2xl font-bold text-gray-900">
                   {companyInfo.company_name || 'Chưa cập nhật tên công ty'}
@@ -435,7 +548,7 @@ const RecruiterProfile = () => {
                   Tham gia từ {formatDate(profile?.created_at)}
                 </p>
               </div>
-              
+
               <div className="flex space-x-2">
                 {!editMode ? (
                   <button
@@ -479,11 +592,10 @@ const RecruiterProfile = () => {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center space-x-2 py-4 px-6 border-b-2 font-medium text-sm transition-colors ${
-                      activeTab === tab.id
-                        ? 'border-green-500 text-green-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
+                    className={`flex items-center space-x-2 py-4 px-6 border-b-2 font-medium text-sm transition-colors ${activeTab === tab.id
+                      ? 'border-green-500 text-green-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                      }`}
                   >
                     <Icon className="w-4 h-4" />
                     <span>{tab.label}</span>
@@ -496,7 +608,7 @@ const RecruiterProfile = () => {
           {/* Tab Content */}
           <div className="p-6">
             {activeTab === 'company' && (
-              <CompanyInfoTab 
+              <CompanyInfoTab
                 companyInfo={companyInfo}
                 editMode={editMode}
                 onUpdate={handleCompanyUpdate}
@@ -505,7 +617,7 @@ const RecruiterProfile = () => {
                 onRemoveBenefit={removeBenefit}
               />
             )}
-            
+
             {activeTab === 'locations' && (
               <LocationsTab
                 locations={companyInfo.company_locations}
@@ -516,9 +628,9 @@ const RecruiterProfile = () => {
                 onSetHeadquarters={setHeadquarters}
               />
             )}
-            
+
             {activeTab === 'personal' && (
-              <PersonalInfoTab 
+              <PersonalInfoTab
                 personalInfo={personalInfo}
                 editMode={editMode}
                 onUpdate={handlePersonalUpdate}
@@ -529,6 +641,8 @@ const RecruiterProfile = () => {
                 onAddLanguage={addLanguage}
                 onUpdateLanguage={updateLanguage}
                 onRemoveLanguage={removeLanguage}
+                avatarInputRef={avatarInputRef}
+                handleAvatarUpload={handleAvatarUpload}
               />
             )}
           </div>
@@ -539,13 +653,13 @@ const RecruiterProfile = () => {
 };
 
 // Company Information Tab Component
-const CompanyInfoTab = ({ 
-  companyInfo, 
-  editMode, 
-  onUpdate, 
-  onAddBenefit, 
-  onUpdateBenefit, 
-  onRemoveBenefit 
+const CompanyInfoTab = ({
+  companyInfo,
+  editMode,
+  onUpdate,
+  onAddBenefit,
+  onUpdateBenefit,
+  onRemoveBenefit
 }) => (
   <div className="space-y-6">
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -805,11 +919,11 @@ const CompanyInfoTab = ({
 );
 
 // Locations Tab Component
-const LocationsTab = ({ 
-  locations, 
-  editMode, 
-  onAddLocation, 
-  onUpdateLocation, 
+const LocationsTab = ({
+  locations,
+  editMode,
+  onAddLocation,
+  onUpdateLocation,
   onRemoveLocation,
   onSetHeadquarters
 }) => (
@@ -845,9 +959,8 @@ const LocationsTab = ({
         {locations.map((location, index) => (
           <div
             key={index}
-            className={`bg-white border-2 rounded-lg p-4 ${
-              location.is_headquarters ? 'border-green-500 bg-green-50' : 'border-gray-200'
-            }`}
+            className={`bg-white border-2 rounded-lg p-4 ${location.is_headquarters ? 'border-green-500 bg-green-50' : 'border-gray-200'
+              }`}
           >
             {location.is_headquarters && (
               <div className="flex items-center space-x-2 mb-3">
@@ -918,19 +1031,52 @@ const LocationsTab = ({
 );
 
 // Personal Information Tab Component  
-const PersonalInfoTab = ({ 
-  personalInfo, 
-  editMode, 
-  onUpdate, 
+const PersonalInfoTab = ({
+  personalInfo,
+  editMode,
+  onUpdate,
   onSocialLinkUpdate,
   onAddSkill,
   onUpdateSkill,
   onRemoveSkill,
   onAddLanguage,
   onUpdateLanguage,
-  onRemoveLanguage
+  onRemoveLanguage,
+  avatarInputRef,
+  handleAvatarUpload
 }) => (
   <div className="space-y-6">
+    {/* Avatar Section */}
+    <div className="flex flex-col items-center mb-6">
+      <div className="relative group">
+        <div className="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center overflow-hidden border-4 border-white shadow-md">
+          {personalInfo.avatar_url ? (
+            <img src={getAvatarUrl(personalInfo.avatar_url)} alt="Avatar" className="w-full h-full object-cover" />
+          ) : (
+            <FaUser className="w-12 h-12 text-gray-300" />
+          )}
+        </div>
+        {editMode && (
+          <>
+            <input
+              type="file"
+              ref={avatarInputRef}
+              className="hidden"
+              accept="image/*"
+              onChange={handleAvatarUpload}
+            />
+            <button
+              onClick={() => avatarInputRef.current.click()}
+              className="absolute bottom-0 right-0 bg-green-600 p-2 rounded-full text-white shadow-lg hover:bg-green-700 transition-all active:scale-95"
+            >
+              <FaCamera className="w-4 h-4" />
+            </button>
+          </>
+        )}
+      </div>
+      <p className="mt-2 text-sm text-gray-500 font-medium">Ảnh đại diện cá nhân</p>
+    </div>
+
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Tên người liên hệ</label>

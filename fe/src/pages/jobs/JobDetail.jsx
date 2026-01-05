@@ -156,12 +156,28 @@ const JobDetail = () => {
     }
 
     if (job.recruiter_id) {
-      const recruiterId = job.recruiter_id._id || job.recruiter_id;
+      // Get the ACTUAL user ID of the recruiter, not the recruiter profile ID
+      const targetUserId = job.recruiter_id.user_id?._id || job.recruiter_id.user_id;
+
+      if (!targetUserId) {
+        alert('Không tìm thấy thông tin định danh của nhà tuyển dụng');
+        return;
+      }
+
+      const recruiterInfo = {
+        company_name: job.recruiter_id.company_name || job.company_name,
+        company_logo_url: job.recruiter_id.company_logo_url || job.recruiter_id.logo_url,
+        first_name: job.recruiter_id.user_id?.first_name,
+        last_name: job.recruiter_id.user_id?.last_name,
+        email: job.recruiter_id.user_id?.email
+      };
+
       navigate('/candidate/messages', {
         state: {
-          startConversationWith: recruiterId,
-          recruiterInfo: typeof job.recruiter_id === 'object' ? job.recruiter_id : {},
-          initialMessage: `Chào bạn, tôi quan tâm đến vị trí ${job.title}`
+          startConversationWith: targetUserId,
+          recruiterInfo: recruiterInfo,
+          initialMessage: `Chào bạn, tôi quan tâm đến vị trí ${job.title}`,
+          jobId: id
         }
       });
     }

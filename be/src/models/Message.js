@@ -79,10 +79,18 @@ const messageSchema = new mongoose.Schema({
 messageSchema.pre(/^find/, function(next) {
   this.populate({
     path: 'sender_id',
-    select: 'full_name email avatar_url role'
+    select: 'first_name last_name email avatar_url role',
+    populate: {
+      path: 'recruiter_profile',
+      select: 'company_name logo_url'
+    }
   }).populate({
     path: 'receiver_id',
-    select: 'full_name email avatar_url role'
+    select: 'first_name last_name email avatar_url role',
+    populate: {
+      path: 'recruiter_profile',
+      select: 'company_name logo_url'
+    }
   });
   next();
 });

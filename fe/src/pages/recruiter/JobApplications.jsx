@@ -1,11 +1,12 @@
 import recruiterService from '@/services/recruiterService';
-import { formatDate } from '@/utils/formatters';
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { toast } from 'react-toastify';
+import {formatDate} from '@/utils/formatters';
+import {useEffect, useState} from 'react';
+import {Link, useParams} from 'react-router';
+import {toast} from 'react-toastify';
+import {getAvatarUrl} from '@/utils/helpers';
 
 const JobApplications = () => {
-  const { id } = useParams();
+  const {id} = useParams();
   const [job, setJob] = useState(null);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,7 +21,7 @@ const JobApplications = () => {
   const fetchJobApplications = async () => {
     try {
       setLoading(true);
-      
+
       // Fetch job details
       const jobResponse = await recruiterService.getJobById(id);
       if (jobResponse.success) {
@@ -32,9 +33,9 @@ const JobApplications = () => {
         job_id: id,
         ...filters
       };
-      
+
       const response = await recruiterService.getApplications(params);
-      
+
       if (response.success) {
         setApplications(response.data || []);
       } else {
@@ -167,7 +168,7 @@ const JobApplications = () => {
           </div>
           <div className="flex items-end">
             <button
-              onClick={() => setFilters({ status: '' })}
+              onClick={() => setFilters({status: ''})}
               className="w-full px-4 py-2 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors"
             >
               Xóa bộ lọc
@@ -258,7 +259,7 @@ const JobApplications = () => {
                     <div className="flex-shrink-0">
                       {application.candidate_id?.user_id?.avatar_url ? (
                         <img
-                          src={application.candidate_id.user_id.avatar_url}
+                          src={getAvatarUrl(application.candidate_id.user_id.avatar_url)}
                           alt=""
                           className="h-12 w-12 rounded-full object-cover"
                         />
@@ -281,7 +282,7 @@ const JobApplications = () => {
                           {getStatusText(application.application_status)}
                         </span>
                       </div>
-                      
+
                       <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 mb-3">
                         <div className="flex items-center">
                           <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">

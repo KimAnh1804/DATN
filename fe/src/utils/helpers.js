@@ -15,6 +15,14 @@ export const formatDate = (date) => {
   }).format(new Date(date));
 };
 
+// Get full avatar URL
+export const getAvatarUrl = (url) => {
+  if (!url) return null;
+  if (url.startsWith('http')) return url;
+  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
 // Format relative time
 export const formatRelativeTime = (date) => {
   const now = new Date();

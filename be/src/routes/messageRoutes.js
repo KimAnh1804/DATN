@@ -9,7 +9,8 @@ const {
   deleteMessage,
   markMessagesAsRead,
   getUnreadCount,
-  deleteConversation
+  deleteConversation,
+  getConversationMessages
 } = require('../controllers/messageController');
 
 const { protect } = require('../middleware/auth');
@@ -23,6 +24,7 @@ router
   .get(getMessages)
   .post(sendMessage);
 
+router.get('/conversation/:userId', getConversationMessages);
 router.get('/inbox', getInboxMessages);
 router.get('/sent', getSentMessages);
 router.get('/unread-count', getUnreadCount);

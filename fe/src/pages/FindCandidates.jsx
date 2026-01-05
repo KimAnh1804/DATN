@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { useSelector } from 'react-redux';
+import {useEffect, useState} from 'react';
+import {Link, useSearchParams} from 'react-router';
+import {useSelector} from 'react-redux';
 import candidateService from '@/services/candidateService';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
+import {getAvatarUrl} from '@/utils/helpers';
 
 const FindCandidates = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, isAuthenticated } = useSelector((state) => state.auth);
-  
+  const {user, isAuthenticated} = useSelector((state) => state.auth);
+
   const [candidates, setCandidates] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -31,37 +32,37 @@ const FindCandidates = () => {
 
   // Filter options
   const experienceLevels = [
-    { value: '', label: 'Tất cả kinh nghiệm' },
-    { value: 'entry', label: 'Fresher (0-1 năm)' },
-    { value: 'junior', label: 'Junior (1-3 năm)' },
-    { value: 'mid', label: 'Mid-level (3-5 năm)' },
-    { value: 'senior', label: 'Senior (5+ năm)' },
-    { value: 'lead', label: 'Lead/Manager (7+ năm)' }
+    {value: '', label: 'Tất cả kinh nghiệm'},
+    {value: 'entry', label: 'Fresher (0-1 năm)'},
+    {value: 'junior', label: 'Junior (1-3 năm)'},
+    {value: 'mid', label: 'Mid-level (3-5 năm)'},
+    {value: 'senior', label: 'Senior (5+ năm)'},
+    {value: 'lead', label: 'Lead/Manager (7+ năm)'}
   ];
 
   const educationLevels = [
-    { value: '', label: 'Tất cả trình độ' },
-    { value: 'high_school', label: 'Trung học phổ thông' },
-    { value: 'associate', label: 'Cao đẳng' },
-    { value: 'bachelor', label: 'Cử nhân' },
-    { value: 'master', label: 'Thạc sĩ' },
-    { value: 'phd', label: 'Tiến sĩ' }
+    {value: '', label: 'Tất cả trình độ'},
+    {value: 'high_school', label: 'Trung học phổ thông'},
+    {value: 'associate', label: 'Cao đẳng'},
+    {value: 'bachelor', label: 'Cử nhân'},
+    {value: 'master', label: 'Thạc sĩ'},
+    {value: 'phd', label: 'Tiến sĩ'}
   ];
 
   const locations = [
-    { value: '', label: 'Tất cả địa điểm' },
-    { value: 'Hà Nội', label: 'Hà Nội' },
-    { value: 'Hồ Chí Minh', label: 'Hồ Chí Minh' },
-    { value: 'Đà Nẵng', label: 'Đà Nẵng' },
-    { value: 'Hải Phòng', label: 'Hải Phòng' },
-    { value: 'Cần Thơ', label: 'Cần Thơ' }
+    {value: '', label: 'Tất cả địa điểm'},
+    {value: 'Hà Nội', label: 'Hà Nội'},
+    {value: 'Hồ Chí Minh', label: 'Hồ Chí Minh'},
+    {value: 'Đà Nẵng', label: 'Đà Nẵng'},
+    {value: 'Hải Phòng', label: 'Hải Phòng'},
+    {value: 'Cần Thơ', label: 'Cần Thơ'}
   ];
 
   const sortOptions = [
-    { value: '-updated_at', label: 'Cập nhật gần đây' },
-    { value: '-created_at', label: 'Mới tham gia' },
-    { value: 'full_name', label: 'Tên A-Z' },
-    { value: '-experience_years', label: 'Kinh nghiệm nhiều nhất' }
+    {value: '-updated_at', label: 'Cập nhật gần đây'},
+    {value: '-created_at', label: 'Mới tham gia'},
+    {value: 'full_name', label: 'Tên A-Z'},
+    {value: '-experience_years', label: 'Kinh nghiệm nhiều nhất'}
   ];
 
   // Check if user has permission to search candidates
@@ -70,7 +71,7 @@ const FindCandidates = () => {
       setHasPermission(false);
       return;
     }
-    
+
     // Check if recruiter has subscription for candidate search
     // This would be determined by their subscription status
     setHasPermission(true);
@@ -85,14 +86,14 @@ const FindCandidates = () => {
         limit: pagination.limit,
         ...filters
       };
-      
+
       // Remove empty filters
       Object.keys(params).forEach(key => {
         if (!params[key]) delete params[key];
       });
 
       const response = await candidateService.searchCandidates(params);
-      
+
       if (response.success) {
         setCandidates(response.data.data || []);
         setPagination({
@@ -104,12 +105,12 @@ const FindCandidates = () => {
       }
     } catch (error) {
       console.error('Error fetching candidates:', error);
-      
+
       // Handle permission errors
       if (error.response?.status === 403) {
         setHasPermission(false);
       }
-      
+
       setCandidates([]);
     } finally {
       setLoading(false);
@@ -127,7 +128,7 @@ const FindCandidates = () => {
   useEffect(() => {
     if (hasPermission) {
       fetchCandidates(1);
-      
+
       // Update URL params
       const newParams = new URLSearchParams();
       Object.entries(filters).forEach(([key, value]) => {
@@ -163,7 +164,7 @@ const FindCandidates = () => {
     const now = new Date();
     const diffTime = Math.abs(now - date);
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 1) return 'Hôm qua';
     if (diffDays < 7) return `${diffDays} ngày trước`;
     if (diffDays < 30) return `${Math.ceil(diffDays / 7)} tuần trước`;
@@ -249,7 +250,7 @@ const FindCandidates = () => {
           <div className="lg:col-span-1">
             <div className="bg-white rounded-lg shadow-sm p-6 sticky top-4">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Bộ lọc</h2>
-              
+
               {/* Search */}
               <div className="mb-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -375,8 +376,8 @@ const FindCandidates = () => {
                           <div className="flex items-start flex-1">
                             <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mr-4 overflow-hidden">
                               {candidate.user_id?.avatar_url ? (
-                                <img 
-                                  src={candidate.user_id.avatar_url} 
+                                <img
+                                  src={getAvatarUrl(candidate.user_id.avatar_url)}
                                   alt={candidate.user_id.full_name}
                                   className="w-full h-full object-cover"
                                 />
@@ -386,7 +387,7 @@ const FindCandidates = () => {
                                 </span>
                               )}
                             </div>
-                            
+
                             <div className="flex-1">
                               <div className="flex items-center mb-2">
                                 <h3 className="text-lg font-semibold text-gray-900">
@@ -398,11 +399,11 @@ const FindCandidates = () => {
                                   </span>
                                 )}
                               </div>
-                              
+
                               <p className="text-gray-600 mb-2">
                                 {candidate.desired_position || 'Chưa cập nhật vị trí mong muốn'}
                               </p>
-                              
+
                               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 mb-3">
                                 <span className="flex items-center">
                                   📍 {candidate.contact_info?.address || 'Chưa cập nhật địa chỉ'}
@@ -420,7 +421,7 @@ const FindCandidates = () => {
 
                               {candidate.bio && (
                                 <p className="text-gray-600 text-sm line-clamp-2 mb-3">
-                                  {candidate.bio.length > 150 
+                                  {candidate.bio.length > 150
                                     ? candidate.bio.substring(0, 150) + '...'
                                     : candidate.bio
                                   }
@@ -449,7 +450,7 @@ const FindCandidates = () => {
                             >
                               Xem hồ sơ
                             </Link>
-                            
+
                             <button
                               onClick={() => {
                                 // Handle contact candidate
@@ -487,8 +488,8 @@ const FindCandidates = () => {
                       >
                         Trước
                       </button>
-                      
-                      {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+
+                      {Array.from({length: Math.min(5, pagination.totalPages)}, (_, i) => {
                         let pageNum;
                         if (pagination.totalPages <= 5) {
                           pageNum = i + 1;
@@ -499,22 +500,21 @@ const FindCandidates = () => {
                         } else {
                           pageNum = pagination.page - 2 + i;
                         }
-                        
+
                         return (
                           <button
                             key={pageNum}
                             onClick={() => handlePageChange(pageNum)}
-                            className={`px-3 py-2 text-sm font-medium rounded-md ${
-                              pageNum === pagination.page
+                            className={`px-3 py-2 text-sm font-medium rounded-md ${pageNum === pagination.page
                                 ? 'bg-blue-600 text-white'
                                 : 'text-gray-500 bg-white border border-gray-300 hover:bg-gray-50'
-                            }`}
+                              }`}
                           >
                             {pageNum}
                           </button>
                         );
                       })}
-                      
+
                       <button
                         onClick={() => handlePageChange(pagination.page + 1)}
                         disabled={pagination.page === pagination.totalPages}

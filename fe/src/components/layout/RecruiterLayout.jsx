@@ -1,10 +1,11 @@
 import recruiterService from "@/services/recruiterService";
-import { logout } from "@/store/slices/authSlice";
-import { useEffect, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
-import { toast, ToastContainer } from "react-toastify";
+import {logout} from "@/store/slices/authSlice";
+import {useEffect, useRef, useState} from "react";
+import {useDispatch, useSelector} from "react-redux";
+import {Link, Outlet, useLocation, useNavigate} from "react-router";
+import {toast, ToastContainer} from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import {getAvatarUrl} from "@/utils/helpers";
 
 // Navigation configuration for recruiter
 const navigationConfig = [
@@ -52,7 +53,7 @@ const navigationConfig = [
 ];
 
 // Icon component for reusability
-const Icon = ({ paths, className = "w-6 h-6" }) => (
+const Icon = ({paths, className = "w-6 h-6"}) => (
   <svg
     className={className}
     fill="none"
@@ -81,7 +82,7 @@ const Icon = ({ paths, className = "w-6 h-6" }) => (
 );
 
 // Navigation item component
-const NavigationItem = ({ item, isActive, isCollapsed, onClick }) => {
+const NavigationItem = ({item, isActive, isCollapsed, onClick}) => {
   const baseClasses =
     "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-all duration-200";
   const activeClasses = isActive
@@ -91,17 +92,15 @@ const NavigationItem = ({ item, isActive, isCollapsed, onClick }) => {
   return (
     <Link
       to={item.href}
-      className={`${baseClasses} ${activeClasses} ${
-        isCollapsed ? "justify-center px-3" : ""
-      }`}
+      className={`${baseClasses} ${activeClasses} ${isCollapsed ? "justify-center px-3" : ""
+        }`}
       title={isCollapsed ? item.name : ""}
       onClick={onClick}
     >
       <Icon
         paths={item.icon}
-        className={`h-6 w-6 flex-shrink-0 ${isCollapsed ? "" : "mr-3"} ${
-          isActive ? "text-white" : "text-gray-400 group-hover:text-white"
-        }`}
+        className={`h-6 w-6 flex-shrink-0 ${isCollapsed ? "" : "mr-3"} ${isActive ? "text-white" : "text-gray-400 group-hover:text-white"
+          }`}
       />
       {!isCollapsed && (
         <span className="truncate font-semibold">{item.name}</span>
@@ -124,9 +123,8 @@ const Sidebar = ({
         {/* Logo/Brand */}
         <Link
           to="/"
-          className={`group flex items-center flex-shrink-0 px-4 mb-6 ${
-            isCollapsed ? "justify-center" : ""
-          }`}
+          className={`group flex items-center flex-shrink-0 px-4 mb-6 ${isCollapsed ? "justify-center" : ""
+            }`}
           title="Về trang chủ"
         >
           {isCollapsed ? (
@@ -189,7 +187,7 @@ const Header = ({
   const fetchNotifications = async () => {
     try {
       setLoadingNotifications(true);
-      const response = await recruiterService.getNotifications({ limit: 10 });
+      const response = await recruiterService.getNotifications({limit: 10});
       if (response?.success || response?.data) {
         const notificationsList = response.data || response;
         setNotifications(
@@ -227,7 +225,7 @@ const Header = ({
       await recruiterService.markNotificationAsRead(notificationId);
       setNotifications((prev) =>
         prev.map((n) =>
-          n._id === notificationId ? { ...n, is_read: true } : n
+          n._id === notificationId ? {...n, is_read: true} : n
         )
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
@@ -240,7 +238,7 @@ const Header = ({
   const markAllAsRead = async () => {
     try {
       await recruiterService.markAllNotificationsAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      setNotifications((prev) => prev.map((n) => ({...n, is_read: true})));
       setUnreadCount(0);
       toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
     } catch (error) {
@@ -381,25 +379,22 @@ const Header = ({
                               markAsRead(notification._id);
                             }
                           }}
-                          className={`p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${
-                            !notification.is_read ? "bg-green-50" : ""
-                          }`}
+                          className={`p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${!notification.is_read ? "bg-green-50" : ""
+                            }`}
                         >
                           <div className="flex items-start">
                             <div
-                              className={`flex-shrink-0 h-2 w-2 rounded-full mt-2 mr-3 ${
-                                !notification.is_read
-                                  ? "bg-green-500"
-                                  : "bg-gray-300"
-                              }`}
+                              className={`flex-shrink-0 h-2 w-2 rounded-full mt-2 mr-3 ${!notification.is_read
+                                ? "bg-green-500"
+                                : "bg-gray-300"
+                                }`}
                             ></div>
                             <div className="flex-1 min-w-0">
                               <p
-                                className={`text-sm ${
-                                  !notification.is_read
-                                    ? "font-semibold text-gray-900"
-                                    : "text-gray-700"
-                                }`}
+                                className={`text-sm ${!notification.is_read
+                                  ? "font-semibold text-gray-900"
+                                  : "text-gray-700"
+                                  }`}
                               >
                                 {notification.title}
                               </p>
@@ -431,10 +426,14 @@ const Header = ({
 
             {/* User menu */}
             <div className="relative flex items-center space-x-3 pl-3 border-l border-gray-200">
-              <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-700 rounded-full flex items-center justify-center text-white font-semibold shadow-md">
-                {user?.full_name?.charAt(0)?.toUpperCase() ||
+              <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-700 rounded-full flex items-center justify-center text-white font-semibold shadow-md overflow-hidden">
+                {user?.avatar_url ? (
+                  <img src={getAvatarUrl(user.avatar_url)} alt={user.full_name} className="w-full h-full object-cover" />
+                ) : (
+                  user?.full_name?.charAt(0)?.toUpperCase() ||
                   user?.username?.charAt(0)?.toUpperCase() ||
-                  "R"}
+                  "R"
+                )}
               </div>
               <div className="hidden sm:block">
                 <div className="text-sm font-medium text-gray-900 truncate max-w-[120px]">
@@ -461,7 +460,7 @@ const Header = ({
 };
 
 // Mobile sidebar overlay
-const MobileSidebar = ({ isOpen, onClose, children }) => {
+const MobileSidebar = ({isOpen, onClose, children}) => {
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -504,7 +503,7 @@ const RecruiterLayout = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // Redux and routing
-  const { user } = useSelector((state) => state.auth);
+  const {user} = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -580,24 +579,22 @@ const RecruiterLayout = () => {
 
       {/* Desktop Sidebar */}
       <div
-        className={`hidden lg:fixed lg:inset-y-0 lg:flex lg:flex-col transition-all duration-300 z-40 ${
-          sidebarCollapsed ? "lg:w-20" : "lg:w-64"
-        }`}
+        className={`hidden lg:fixed lg:inset-y-0 lg:flex lg:flex-col transition-all duration-300 z-40 ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"
+          }`}
       >
         <Sidebar
           navigation={navigationConfig}
           location={location}
           isCollapsed={sidebarCollapsed}
           isMobileOpen={false}
-          onMobileClose={() => {}}
+          onMobileClose={() => { }}
         />
       </div>
 
       {/* Main Content */}
       <div
-        className={`flex flex-col min-h-screen transition-all duration-300 ${
-          sidebarCollapsed ? "lg:pl-20" : "lg:pl-64"
-        }`}
+        className={`flex flex-col min-h-screen transition-all duration-300 ${sidebarCollapsed ? "lg:pl-20" : "lg:pl-64"
+          }`}
       >
         {/* Header */}
         <Header
